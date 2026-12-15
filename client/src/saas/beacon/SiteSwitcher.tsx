@@ -55,7 +55,7 @@ export const SiteSwitcher = ({ hostname }: { hostname?: string }) => {
 				onClose={() => setAnchor(null)}
 			>
 				{sites
-					.filter((s) => s.hostname)
+					.filter((s) => s.state === "live")
 					.map((s) => (
 						<MenuItem
 							key={s.id}

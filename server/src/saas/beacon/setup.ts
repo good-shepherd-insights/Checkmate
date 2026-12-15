@@ -2,7 +2,7 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { callJson } from "@/saas/beacon/http.js";
-import { SiteModel, type SiteState } from "@/saas/beacon/site.model.js";
+import { ConnectSessionModel, SiteModel } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
@@ -14,8 +14,6 @@ const PAGESPEED_INTERVAL_MS = 6 * 60 * 60 * 1000; // one of Checkmate's presets;
 
 type ConnectSession = { id: string; domain?: string; status: string; zone?: { host: string; id: string } };
 type DnsRecord = { type: string; content: string };
-
-const CONNECT_STATE: Record<string, SiteState> = { stalled: "stalled", expired: "expired" };
 
 /**
  * Adding a website: connect proves the domain is the customer's and moves it into our Cloudflare account, then this
@@ -47,22 +45,28 @@ export const createSetup = (
 		return `https://${record.type === "AAAA" ? `[${record.content}]` : record.content}`;
 	};
 
+	// The monitor first, then its alert: a failed step removes the monitor, so nothing is left half made
 	const turnOnMonitor = async (teamId: string, userId: string, hostname: string): Promise<string> => {
-		const user = await runAsSystem(() => services.usersRepository.findById(userId));
-		const alert = await services.notificationsRepository.create({
-			teamId,
-			userId,
-			type: "email",
-			notificationName: `Down alert for ${hostname}`,
-			address: user.email,
-		});
 		const monitor = await services.monitorService.createMonitor(teamId, userId, {
 			name: hostname,
 			url: `https://${hostname}`,
 			type: "http",
 			interval: MONITOR_INTERVAL_MS,
-			notifications: [alert.id],
 		} as unknown as Monitor);
+		try {
+			const user = await runAsSystem(() => services.usersRepository.findById(userId));
+			const alert = await services.notificationsRepository.create({
+				teamId,
+				userId,
+				type: "email",
+				notificationName: `Down alert for ${hostname}`,
+				address: user.email,
+			});
+			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitor.id], notificationIds: [alert.id], action: "add" });
+		} catch (error) {
+			await services.monitorService.deleteMonitor({ teamId, monitorId: monitor.id });
+			throw error;
+		}
 		return monitor.id;
 	};
 
@@ -87,8 +91,8 @@ export const createSetup = (
 				method: "POST",
 				body: JSON.stringify({ returnUrl: returnUrl(), reference: teamId, ownerEmail }),
 			});
-			const site = await SiteModel.create({ teamId, userId, connectSessionId: session.id, state: "connecting" });
-			return { id: String(site._id), url: session.url };
+			await runAsSystem(() => ConnectSessionModel.create({ _id: session.id, teamId, userId }));
+			return { url: session.url };
 		},
 
 		/**
@@ -99,31 +103,31 @@ export const createSetup = (
 			if (running.has(sessionId)) return false;
 			running.add(sessionId);
 			try {
-				const site = await runAsSystem(() => SiteModel.findOne({ connectSessionId: sessionId }));
-				if (!site || site.state === "live") return true;
+				const opened = await runAsSystem(() => ConnectSessionModel.findById(sessionId).lean());
+				if (!opened) return true; // not ours, or already live
 				const session = await connect<ConnectSession>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
-				const teamId = String(site.teamId);
+				if (session.status !== "live" || !session.domain) return true; // connect shows its own progress until then
+				const hostname = session.domain;
+				const teamId = String(opened.teamId);
+				const userId = String(opened.userId);
 				await runAsTeam(
 					teamId,
 					async () => {
-						if (session.status !== "live" || !session.domain) {
-							const state = CONNECT_STATE[session.status];
-							if (state) await SiteModel.updateOne({ _id: site._id }, { $set: { state } });
-							return;
-						}
-						const hostname = session.domain;
+						// unique hostname: one owner per website, so another team's domain fails here and connect retries
+						const site = await SiteModel.findOneAndUpdate(
+							{ hostname },
+							{ $setOnInsert: { teamId, userId, hostname, state: "connecting" } },
+							{ upsert: true, new: true }
+						);
 						try {
-							await SiteModel.updateOne({ _id: site._id }, { $set: { hostname } }); // unique: one owner per website
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
 							let monitorId = site.monitorId ? String(site.monitorId) : null;
 							if (!monitorId) {
-								monitorId = await turnOnMonitor(teamId, String(site.userId), hostname);
+								monitorId = await turnOnMonitor(teamId, userId, hostname);
 								// kept now, so a later step failing and connect retrying never makes a second monitor and alert
 								await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
 							}
-							const pagespeedMonitorId = site.pagespeedMonitorId
-								? String(site.pagespeedMonitorId)
-								: await turnOnPageSpeed(teamId, String(site.userId), hostname);
+							const pagespeedMonitorId = site.pagespeedMonitorId ? String(site.pagespeedMonitorId) : await turnOnPageSpeed(teamId, userId, hostname);
 							await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
 						} catch (error) {
 							const failure = error instanceof Error ? error.message : String(error);
@@ -132,8 +136,9 @@ export const createSetup = (
 							throw error; // non-2xx: connect sends domain.live again later
 						}
 					},
-					String(site.userId)
+					userId
 				);
+				await runAsSystem(() => ConnectSessionModel.deleteOne({ _id: sessionId }));
 				return true;
 			} finally {
 				running.delete(sessionId);

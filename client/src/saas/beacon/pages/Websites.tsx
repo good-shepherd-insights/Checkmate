@@ -9,8 +9,6 @@ import { Card, Chip, PageHead } from "@/saas/beacon/ui";
 const STATE: Record<Site["state"], { key: string; tone: Tone }> = {
 	live: { key: "ready", tone: "up" },
 	connecting: { key: "settingUp", tone: "quiet" },
-	stalled: { key: "stalled", tone: "quiet" },
-	expired: { key: "expired", tone: "quiet" },
 	failed: { key: "failed", tone: "down" },
 };
 
@@ -34,7 +32,7 @@ export const Websites = () => {
 						{
 							id: "website",
 							content: t("saas.beacon.websites.website"),
-							render: (s) => s.hostname ?? t("saas.beacon.status.settingUp"),
+							render: (s) => s.hostname,
 						},
 						{
 							id: "status",
@@ -51,7 +49,6 @@ export const Websites = () => {
 							content: t("saas.beacon.websites.open"),
 							align: "right",
 							render: (s) =>
-								s.hostname &&
 								s.state === "live" && (
 									<Button
 										component={RouterLink}

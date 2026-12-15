@@ -55,8 +55,6 @@ i18n.addResourceBundle(
 					checked: "Last checked {{when}}.",
 					ready: "Ready",
 					settingUp: "Setting up",
-					stalled: "Waiting on your domain",
-					expired: "Setup expired",
 					failed: "Setup failed",
 					upWord: "Up",
 					downWord: "Down",
@@ -262,28 +260,7 @@ i18n.addResourceBundle(
 					overTimeNote: "Out of 100. The dashed line is 90, where Good starts.",
 				},
 				add: {
-					title: "Add your website",
-					lead: "Connect your domain. Beacon does the rest: it makes your site fast, gets it ready for search and AI crawlers, and starts watching it.",
-					connect: "Connect your domain",
-					again: "Connect again",
 					askAdmin: "Ask an admin on your account to add a website.",
-					how: "Opens connect. You enter your domain there and approve one change at your domain provider, so your domain runs through Beacon. It shows you exactly where to click.",
-					settingUp: "Setting up {{hostname}}",
-					waitingDomain: "Waiting for your domain",
-					state: {
-						connecting: "You can close this page. Progress also shows on your dashboard.",
-						stalled:
-							"Your domain change is taking a while. Connect again to see what is left to do.",
-						expired:
-							"This setup expired before the domain change arrived. Connect again to start over.",
-						failed:
-							"Setup could not finish. Connect again, or contact us if it keeps happening.",
-					},
-					domain: "Domain entered",
-					domainNote: "On the connect screen",
-					change: "Waiting for your domain change",
-					changeNote: "Finishes when your domain provider applies the change",
-					dashboard: "Go to your dashboard",
 				},
 				clients: {
 					title: "Clients",

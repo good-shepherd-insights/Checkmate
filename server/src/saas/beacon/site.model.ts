@@ -2,20 +2,19 @@ import { Schema, model, type Types } from "mongoose";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
-export const SiteStates = ["connecting", "stalled", "expired", "live", "failed"] as const;
+export const SiteStates = ["connecting", "live", "failed"] as const;
 export type SiteState = (typeof SiteStates)[number];
 
 /**
- * Which customer (team) owns which website: the one fact Beacon itself does not keep. A row is made when a customer
- * starts adding a website, and gets its hostname only from connect, once connect has proven the domain is theirs.
- * Everything else about the site is read live from Beacon and Checkmate. teamId puts it under the tenant guard.
+ * Which customer (team) owns which website: the one fact Beacon itself does not keep. A row is made only once connect
+ * has proven the domain is theirs, so every row has its hostname. Everything else about the site is read live from
+ * Beacon and Checkmate. teamId puts it under the tenant guard.
  */
 interface SiteDocument {
 	_id: Types.ObjectId;
 	teamId: Types.ObjectId;
 	userId?: Types.ObjectId; // who started adding it: the monitor and alert are made in their name
-	connectSessionId?: string;
-	hostname?: string;
+	hostname: string;
 	state: SiteState;
 	monitorId?: Types.ObjectId;
 	pagespeedMonitorId?: Types.ObjectId;
@@ -26,8 +25,7 @@ const SiteSchema = new Schema<SiteDocument>(
 	{
 		teamId: { type: Schema.Types.ObjectId, ref: "Team", required: true, index: true, immutable: true },
 		userId: { type: Schema.Types.ObjectId, ref: "User", immutable: true },
-		connectSessionId: { type: String, unique: true, sparse: true, immutable: true },
-		hostname: { type: String, unique: true, sparse: true },
+		hostname: { type: String, required: true, unique: true },
 		state: { type: String, enum: SiteStates, required: true },
 		monitorId: { type: Schema.Types.ObjectId, ref: "Monitor" },
 		pagespeedMonitorId: { type: Schema.Types.ObjectId, ref: "Monitor" },
@@ -38,6 +36,18 @@ const SiteSchema = new Schema<SiteDocument>(
 
 export const SiteModel = model<SiteDocument>("SaasSite", SiteSchema);
 export type { SiteDocument };
+
+// Who opened a connect session, until its domain is live: connect's API doesn't give the reference back. Gone after 7 days, as the session is.
+export const ConnectSessionModel = model(
+	"SaasConnectSession",
+	new Schema({
+		_id: String,
+		teamId: { type: Schema.Types.ObjectId, required: true },
+		userId: { type: Schema.Types.ObjectId, required: true },
+		createdAt: { type: Date, default: Date.now, expires: "7d" },
+	}),
+	"saas_connect_sessions"
+);
 
 /**
  * A live website of the current team, by hostname. The tenant guard scopes the lookup, so another team's site

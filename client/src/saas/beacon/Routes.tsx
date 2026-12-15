@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import {
+	Navigate,
+	Outlet,
+	Route,
+	Routes,
+	useLocation,
+	useParams,
+} from "react-router-dom";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
@@ -7,7 +14,6 @@ import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
 import { Shell } from "@/saas/beacon/Shell";
 import { AddClient } from "@/saas/beacon/pages/AddClient";
-import { AddWebsite } from "@/saas/beacon/pages/AddWebsite";
 import { Clients } from "@/saas/beacon/pages/Clients";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
@@ -31,6 +37,21 @@ const OPEN = ["/status"];
 const under = (pathname: string, paths: string[]) =>
 	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
+// A website's pages open only for one of the team's live websites; any other address goes home
+const OwnSite = () => {
+	const { hostname } = useParams();
+	const sites = useSites().data;
+	if (!sites) return null;
+	return sites.some((s) => s.hostname === hostname && s.state === "live") ? (
+		<Outlet />
+	) : (
+		<Navigate
+			to="/beacon"
+			replace
+		/>
+	);
+};
+
 // /beacon: the agency's clients, the first website, or the welcome when there is none yet
 const Home = () => {
 	const me = useMe().data;
@@ -43,15 +64,23 @@ const Home = () => {
 				replace
 			/>
 		);
-	const first = sites?.find((s) => s.hostname);
-	return first ? (
-		<Navigate
-			to={`/beacon/${first.hostname}`}
-			replace
-		/>
-	) : (
-		<Welcome />
-	);
+	// A live website opens; one whose domain is in but still setting up shows on the list with its progress
+	const live = sites?.find((s) => s.state === "live");
+	if (live)
+		return (
+			<Navigate
+				to={`/beacon/${live.hostname}`}
+				replace
+			/>
+		);
+	if (sites?.length)
+		return (
+			<Navigate
+				to="/beacon/websites"
+				replace
+			/>
+		);
+	return <Welcome />;
 };
 
 // An agency's pages; anyone else is sent home. The server refuses them their data regardless.
@@ -106,10 +135,6 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							element={<Websites />}
 						/>
 						<Route
-							path="add"
-							element={<AddWebsite />}
-						/>
-						<Route
 							path="clients"
 							element={agency(<Clients />)}
 						/>
@@ -121,7 +146,10 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							path="team"
 							element={agency(<Team />)}
 						/>
-						<Route path=":hostname">
+						<Route
+							path=":hostname"
+							element={<OwnSite />}
+						>
 							<Route
 								index
 								element={<Overview />}

@@ -43,7 +43,7 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 			res,
 			sites.map((s) => ({
 				id: String(s._id),
-				hostname: s.hostname ?? null,
+				hostname: s.hostname,
 				state: s.state,
 				monitorId: s.monitorId ? String(s.monitorId) : null,
 				pagespeedMonitorId: s.pagespeedMonitorId ? String(s.pagespeedMonitorId) : null,

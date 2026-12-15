@@ -5,6 +5,8 @@ import useSWR, { useSWRConfig } from "swr";
 import { setAuthState } from "@/Features/Auth/authSlice";
 import { useGet, usePost } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
+import { useToast } from "@/Hooks/UseToast";
+import { useTranslation } from "react-i18next";
 import { post } from "@/Utils/ApiClient";
 import type { ApiResponse } from "@/Hooks/UseApi";
 import type { User } from "@/Types/User";
@@ -16,8 +18,8 @@ import type { Range } from "@/saas/beacon/ui";
 // Shapes of the hosted server's Beacon routes (server/src/saas/beacon)
 export type Site = {
 	id: string;
-	hostname: string | null;
-	state: "connecting" | "stalled" | "expired" | "live" | "failed";
+	hostname: string;
+	state: "connecting" | "live" | "failed";
 	monitorId: string | null;
 	pagespeedMonitorId: string | null;
 };
@@ -98,15 +100,16 @@ export const useSites = () =>
 	});
 // One website's route on the hosted server; every read and change of a site goes through it
 /**
- * Add a website: straight to connect's page, which comes back to /beacon/add to show the setup's progress.
- * Someone who isn't an admin can't add one, so they get that page, which says to ask an admin.
+ * Add a website: straight to connect's page, which comes back to the dashboard, where the setup's progress shows.
+ * Someone who isn't an admin can't add one: they are told to ask one.
  */
 export const useAddWebsite = () => {
 	const isAdmin = useIsAdmin();
-	const navigate = useNavigate();
+	const { t } = useTranslation();
+	const { toastInfo } = useToast();
 	const { post, loading } = usePost<object, { url: string }>();
 	const add = async () => {
-		if (!isAdmin) return navigate("/beacon/add");
+		if (!isAdmin) return toastInfo(t("saas.beacon.add.askAdmin"));
 		const res = await post("/saas/sites", {});
 		if (res?.data?.url) window.location.assign(res.data.url);
 	};
