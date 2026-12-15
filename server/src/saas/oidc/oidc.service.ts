@@ -145,7 +145,8 @@ export class OidcService implements IOidcService {
 		if (!this.oidcConfig) return null;
 		const config = await this.config();
 		if (!config.serverMetadata().end_session_endpoint) return null;
-		return client.buildEndSessionUrl(config, { post_logout_redirect_uri: `${this.settingsService.getSettings().clientHost}/login` }).href;
+		const after = this.oidc().postLogoutRedirectUri ?? `${this.settingsService.getSettings().clientHost}/login`;
+		return client.buildEndSessionUrl(config, { post_logout_redirect_uri: after }).href;
 	};
 
 	private emailFromUserInfo = async (accessToken: string, sub: string): Promise<string> => {

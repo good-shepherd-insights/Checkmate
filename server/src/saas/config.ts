@@ -18,6 +18,8 @@ const saasEnvSchema = z
 		OIDC_ADMIN_ROLE: z.string().default("admin"),
 		// Provider user ids (sub) that sign in as the operator (the superadmin account), comma separated; the provider can never grant it
 		OIDC_OPERATOR_SUBJECTS: z.string().default(""),
+		// Where the provider sends the browser after logout, e.g. its own "signed out" page; registered on the provider app. Default <CLIENT_HOST>/login
+		OIDC_POST_LOGOUT_REDIRECT_URI: z.url("OIDC_POST_LOGOUT_REDIRECT_URI must be a valid URL").optional(),
 		OIDC_SCOPES: z.string().default("openid email profile"), // some providers add the customer or roles only when asked for by scope
 		// The Beacon dashboard: Beacon's API, connect (domain setup) and Zitadel's API for agencies. Each part is off without its settings.
 		BEACON_API_URL: z.url("BEACON_API_URL must be a valid URL").optional(),
@@ -47,6 +49,7 @@ export type OidcConfig = {
 	roleClaim?: string;
 	adminRole: string;
 	operatorSubjects: string[];
+	postLogoutRedirectUri?: string;
 	scopes: string;
 };
 
@@ -95,6 +98,7 @@ export const parseSaasConfig = (env: Record<string, string | undefined>): SaasCo
 						operatorSubjects: parsed.OIDC_OPERATOR_SUBJECTS.split(",")
 							.map((s) => s.trim())
 							.filter(Boolean),
+						postLogoutRedirectUri: parsed.OIDC_POST_LOGOUT_REDIRECT_URI,
 						scopes: parsed.OIDC_SCOPES,
 					}
 				: null,
