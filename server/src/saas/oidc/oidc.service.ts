@@ -89,6 +89,7 @@ export class OidcService implements IOidcService {
 			nonce: pending.nonce,
 			code_challenge: await client.calculatePKCECodeChallenge(pending.verifier),
 			code_challenge_method: "S256",
+			prompt: "login", // Checkmate's /login sends people straight here, so a live Beacon session must not sign a logged-out user back in
 		});
 		const { jwtSecret } = this.settingsService.getSettings();
 		return { redirectTo: url.href, pending: jwt.sign(pending, jwtSecret, { expiresIn: STATE_TTL }) };

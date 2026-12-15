@@ -136,6 +136,7 @@ describe("Sign in with the OIDC provider", () => {
 		const url = new URL(redirectTo);
 		expect(url.origin + url.pathname).toBe(`${issuer}/authorize`);
 		expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+		expect(url.searchParams.get("prompt")).toBe("login");
 		for (const p of ["state", "nonce", "code_challenge"]) expect(url.searchParams.get(p)).toBeTruthy();
 		expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT_URI);
 		expect(url.searchParams.get("scope")).toBe("openid email profile");

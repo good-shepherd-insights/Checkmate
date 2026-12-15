@@ -1,7 +1,5 @@
 import { useEffect } from "react";
-import Divider from "@mui/material/Divider";
-import Typography from "@mui/material/Typography";
-import { useTheme } from "@mui/material/styles";
+import Box from "@mui/material/Box";
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -25,22 +23,29 @@ const userOf = (token: string): User => {
 	return JSON.parse(new TextDecoder().decode(bytes)) as User;
 };
 
+const START = `${BASE_URL}/auth/oidc/start`;
+// Hides the page's own password form: customers sign in only through Beacon
+const hideForm = { display: "contents", "&& ~ *": { display: "none" } }; // &&: beats MUI's own one-class display rules
+
 /**
- * "Sign in with Beacon" above the password form, and why the last try failed. Nothing when hosted mode or the
- * provider is off. The server's sign-in callback returns here with the session token in the URL fragment.
+ * Hosted mode has no sign-in page of its own: /login goes straight to Beacon. It stays only to show why the last
+ * try failed, and at /login?operator for the operator's password login. Nothing when hosted mode is off.
+ * The server's sign-in callback returns here with the session token in the URL fragment.
  */
 export const ProviderSignIn = () => {
-	const theme = useTheme();
 	const { t } = useTranslation();
 	const dispatch = useDispatch();
 	const navigate = useNavigate();
 	const [params] = useSearchParams();
-	const { data } = useGet<{ enabled: boolean }>("/auth/oidc", undefined, {
+	const { data, isLoading } = useGet<{ enabled: boolean }>("/auth/oidc", undefined, {
 		shouldRetryOnError: false,
 	});
+	const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
+	const error = params.get("signInError");
+	const operator = params.has("operator");
+	const redirect = data?.enabled && !token && !error && !operator;
 
 	useEffect(() => {
-		const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
 		if (!token) return;
 		window.history.replaceState(null, "", window.location.pathname); // the token leaves the address bar and history
 		try {
@@ -51,30 +56,30 @@ export const ProviderSignIn = () => {
 		} catch {
 			navigate("/login?signInError=401", { replace: true });
 		}
-	}, [dispatch, navigate]);
+	}, [token, dispatch, navigate]);
 
-	if (!data?.enabled) return null;
-	const error = params.get("signInError");
+	useEffect(() => {
+		if (redirect) window.location.replace(START); // replace: Back from Beacon doesn't land here again
+	}, [redirect]);
+
+	if (operator || (!isLoading && !data?.enabled)) return null;
 	return (
-		<>
+		<Box sx={hideForm}>
 			{error && (
-				<NoticeBanner severity="error">
-					<strong>{t("saas.signIn.error.title")}</strong>
-					<br />
-					{t(`saas.signIn.error.${KNOWN_ERRORS.includes(error) ? error : "other"}`)}
-				</NoticeBanner>
+				<>
+					<NoticeBanner severity="error">
+						<strong>{t("saas.signIn.error.title")}</strong>
+						<br />
+						{t(`saas.signIn.error.${KNOWN_ERRORS.includes(error) ? error : "other"}`)}
+					</NoticeBanner>
+					<Button
+						variant="contained"
+						href={START}
+					>
+						{t("saas.signIn.button")}
+					</Button>
+				</>
 			)}
-			<Button
-				variant="contained"
-				href={`${BASE_URL}/auth/oidc/start`}
-			>
-				{t("saas.signIn.button")}
-			</Button>
-			<Divider>
-				<Typography color={theme.palette.text.secondary}>
-					{t("saas.signIn.or")}
-				</Typography>
-			</Divider>
-		</>
+		</Box>
 	);
 };

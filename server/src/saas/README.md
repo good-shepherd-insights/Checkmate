@@ -12,7 +12,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `server/src/config/routes.ts`                     | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                             |
 | `server/src/config/services.worker.ts`            | `saas.scopeJobHandlers({...})` around the job handler map                                                                                  |
 | `server/package.json`, `server/package-lock.json` | the `openid-client` dependency                                                                                                             |
-| `client/src/Pages/Auth/Login/index.tsx`           | `<ProviderSignIn />`: the Beacon button, the sign-in error, and finishing sign-in                                                          |
+| `client/src/Pages/Auth/Login/index.tsx`           | `<ProviderSignIn />`: straight to Beacon, the sign-in error, and finishing sign-in                                                         |
 | `client/src/Pages/CreateMonitor/index.tsx`        | `useHiddenMonitorTypes()` filters paid types the team has not switched on                                                                  |
 | `client/src/Components/sidebar/index.tsx`         | `useHiddenSections()` hides paid sections and, for customers, the installation's logs                                                      |
 | `client/src/Pages/Dashboard/index.tsx`            | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                  |
@@ -48,7 +48,7 @@ Set `TOKEN_TTL=1h` in hosted mode, so access ends within an hour of someone bein
 
 ## API
 
-- `GET /api/v1/auth/oidc/start` sends the browser to the provider. `GET /api/v1/auth/oidc/callback` redirects to `<CLIENT_HOST>/login#token=<jwt>`, where the login page finishes sign-in, or on failure to `<CLIENT_HOST>/login?signInError=<status>`.
+- `GET /api/v1/auth/oidc/start` sends the browser to the provider. `GET /api/v1/auth/oidc/callback` redirects to `<CLIENT_HOST>/login#token=<jwt>`, where the login page finishes sign-in, or on failure to `<CLIENT_HOST>/login?signInError=<status>`. With sign-in on, `/login` has no form of its own: it sends the browser straight to the provider, asking it for a fresh sign-in (`prompt=login`) so a logout sticks. The password form stays at `/login?operator`, for the operator.
 - `GET /api/v1/saas/features` (signed in): `{ paidMonitorTypes, enabledFeatures }`; `enabledFeatures` is `null` when nothing is restricted.
 - `GET /api/v1/saas/audit-logs?page=0&rowsPerPage=25` (admin): the caller's team; the superadmin sees every team.
 - Operator API, `Authorization: Bearer $SAAS_OPERATOR_TOKEN`, keyed by the provider's customer id:
