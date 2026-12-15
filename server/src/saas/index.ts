@@ -1,0 +1,84 @@
+/**
+ * Hosted (SaaS) mode: everything that turns Checkmate into a multi-customer service lives in this folder.
+ * Upstream code calls only the hooks exported here; with SAAS_ENABLED unset each hook is a no-op or a pass-through.
+ */
+import { Router, type Application } from "express";
+import { createVerifyMcpApiKey } from "@/api/middleware/verifyMcpApiKey.js";
+import type { JobHandlers } from "@/worker/worker.interface.js";
+import { scopeJobHandlers } from "@/saas/jobs.js";
+import { authApiLimiter } from "@/api/middleware/rateLimiter.js";
+import { buildRouter, type AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
+import type { ApiServices } from "@/config/services.api.js";
+import { AuditLogService } from "@/saas/audit/audit-log.service.js";
+import MongoAuditLogsRepository from "@/saas/audit/audit-log.repository.mongo.js";
+import AuditLogController from "@/saas/audit/audit-log.controller.js";
+import { auditLogRoutes } from "@/saas/audit/audit-log.routes.js";
+import { createAuditChanges } from "@/saas/audit/auditChanges.js";
+import { saasConfig } from "@/saas/config.js";
+import { CustomersRepository } from "@/saas/customers/customer.repository.js";
+import { createFeaturesHandler, createOperatorRouter } from "@/saas/customers/customer.routes.js";
+import { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
+import OidcController from "@/saas/oidc/oidc.controller.js";
+import { oidcRoutes } from "@/saas/oidc/oidc.routes.js";
+import { OidcService } from "@/saas/oidc/oidc.service.js";
+import { createSignInGuard } from "@/saas/signInGuard.js";
+import { afterAuthAsTeam, requestAsSystem, wrapAuthLookup } from "@/saas/requestScope.js";
+import { runAsSystem } from "@/saas/tenantContext.js";
+import { assertSaasPluginsApplied } from "@/saas/tenantScope.plugin.js";
+
+export const saas = {
+	enabled: saasConfig.enabled,
+
+	// index.ts: startup (connect, migrations, job seeding, worker loops) works across teams
+	runStartup: <T>(start: () => Promise<T>): Promise<T> => (saasConfig.enabled ? runAsSystem(start) : start()),
+
+	// config/services.worker.ts: each job runs as its monitor's team, or as system
+	scopeJobHandlers: (handlers: JobHandlers): JobHandlers => (saasConfig.enabled ? scopeJobHandlers(handlers) : handlers),
+
+	/**
+	 * config/routes.ts, before upstream's routers. Wraps upstream's auth lookup IN PLACE, so every router built
+	 * from it binds the caller's team after authentication, then mounts the hosted-only routes.
+	 */
+	mount: (app: Application, services: ApiServices, lookup: AuthMiddlewareLookup) => {
+		if (!saasConfig.enabled) return;
+		assertSaasPluginsApplied();
+		Object.assign(lookup, wrapAuthLookup({ ...lookup }));
+		const auth = lookup;
+
+		// a request is system until it authenticates
+		app.use(requestAsSystem);
+		// MCP authenticates outside the lookup: authenticate here first, so the whole MCP request runs as the key's team
+		app.all("/api/v1/mcp", afterAuthAsTeam(createVerifyMcpApiKey(services.apiKeysService)));
+
+		const { logger, settingsService, usersRepository, userService } = services;
+		const customers = new CustomersRepository();
+		const identities = new IdentitiesRepository();
+		const auditLogService = new AuditLogService(new MongoAuditLogsRepository(), logger);
+		const signInGuard = createSignInGuard(usersRepository, identities, auditLogService);
+		const oidcService = new OidcService(
+			saasConfig.oidc,
+			settingsService,
+			customers,
+			identities,
+			usersRepository,
+			userService,
+			auditLogService,
+			logger
+		);
+
+		app.use("/api/v1", createAuditChanges(auditLogService));
+		app.post("/api/v1/auth/login", signInGuard.passwordSignIn);
+		app.post("/api/v1/auth/recovery/request", signInGuard.recovery);
+		app.use(
+			"/api/v1/auth/oidc",
+			authApiLimiter,
+			buildRouter(oidcRoutes, new OidcController(oidcService, saasConfig.oidc, settingsService, logger), auth)
+		);
+
+		const team = Router();
+		team.get("/features", auth.jwt, createFeaturesHandler(customers));
+		app.use("/api/v1/saas", team);
+		app.use("/api/v1/saas", buildRouter(auditLogRoutes, new AuditLogController(auditLogService), auth));
+		if (saasConfig.operatorToken) app.use("/api/v1/saas/operator", createOperatorRouter(customers, saasConfig.operatorToken));
+	},
+};

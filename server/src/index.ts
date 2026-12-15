@@ -1,4 +1,6 @@
 import "dotenv/config"; // first, so .env is loaded before any module reads process.env
+import "@/saas/register.js"; // second, so hosted mode's model plugins reach every model
+import { saas } from "@/saas/index.js";
 import { buildShared } from "@/config/services.shared.js";
 import { buildApi } from "@/config/services.api.js";
 import { buildWorker } from "@/config/services.worker.js";
@@ -113,7 +115,7 @@ const startApp = async () => {
 	initShutdownListener(server, { ...services, healthServer });
 };
 
-startApp().catch((error) => {
+saas.runStartup(startApp).catch((error) => {
 	log.error({ err: error }, "Failed to start");
 	process.exit(1);
 });

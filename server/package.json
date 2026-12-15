@@ -61,6 +61,7 @@
 		"mongoose": "^8.3.3",
 		"multer": "2.4.0",
 		"nodemailer": "9.1.1",
+		"openid-client": "^6.9.1",
 		"ping": "0.4.4",
 		"pino": "^10.4.0",
 		"pino-http": "^11.0.0",

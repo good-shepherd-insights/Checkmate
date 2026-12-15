@@ -9,6 +9,7 @@ import { createVerifyMcpApiKey } from "../api/middleware/verifyMcpApiKey.js";
 import { collectMcpTools, createMcpRequestHandler } from "@/api/mcp/mcpHandler.js";
 
 import { AuthMiddlewareLookup, buildRouter } from "@/api/routes/buildRouter.js";
+import { saas } from "@/saas/index.js";
 
 import { tagRoutes } from "@/api/routes/tagRoutes.js";
 import { authRoutes } from "@/api/routes/authRoutes.js";
@@ -42,6 +43,7 @@ export const setupRoutes = (app: Application, controllers: InitializedController
 		statusPage: verifyStatusPageAccess,
 		apiKey: (scope) => [verifyApiKey(scope), apiKeyLimiter],
 	};
+	saas.mount(app, apiServices, authMiddlewareLookup); // hosted mode only: binds each caller's team, adds hosted routes
 
 	app.use("/api/v1/auth", authApiLimiter, buildRouter(authRoutes, controllers.authController, authMiddlewareLookup));
 	app.use("/api/v1/monitors", buildRouter(monitorRoutes, controllers.monitorController, authMiddlewareLookup));

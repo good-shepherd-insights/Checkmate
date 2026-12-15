@@ -1,0 +1,164 @@
+import * as client from "openid-client";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+import jwt from "jsonwebtoken";
+import type { ISettingsService } from "@/domain/app-settings/app-settings.service.js";
+import type { OidcConfig } from "@/saas/config.js";
+import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
+import type { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
+import type { IUsersRepository } from "@/domain/users/user.repository.interface.js";
+import type { IUserService } from "@/domain/users/user.service.js";
+import type { IAuditLogService } from "@/saas/audit/audit-log.service.js";
+import type { UserResponse, UserRole } from "@/domain/users/user.type.js";
+import { oidcErrors } from "@/saas/oidc/oidc.errors.js";
+import { AppError } from "@/utils/AppError.js";
+import type { ILogger } from "@/utils/logger/logger.js";
+import { runAsSystem } from "@/saas/tenantContext.js";
+
+const SERVICE_NAME = "OidcService";
+const STATE_TTL = "10m";
+const MONGO_DUPLICATE_KEY = 11000;
+
+// What the browser carries between the redirect out and the callback, signed with the JWT secret
+type PendingSignIn = { state: string; nonce: string; verifier: string };
+
+export interface IOidcService {
+	isEnabled(): boolean;
+	start(): Promise<{ redirectTo: string; pending: string }>;
+	finish(callbackQuery: string, pending: string | undefined, ip?: string): Promise<string>;
+}
+
+const hasRole = (claim: unknown, role: string): boolean => {
+	if (typeof claim === "string") return claim === role;
+	if (Array.isArray(claim)) return claim.includes(role);
+	return typeof claim === "object" && claim !== null && role in claim; // e.g. { admin: { ... } }
+};
+
+export class OidcService implements IOidcService {
+	static SERVICE_NAME = SERVICE_NAME;
+	private configuration: Promise<client.Configuration> | null = null;
+	private logger: ILogger;
+
+	constructor(
+		private oidcConfig: OidcConfig | null,
+		private settingsService: ISettingsService,
+		private customersRepository: CustomersRepository,
+		private identitiesRepository: IdentitiesRepository,
+		private usersRepository: IUsersRepository,
+		private userService: IUserService,
+		private auditLogService: IAuditLogService,
+		logger: ILogger,
+		private discover: typeof client.discovery = client.discovery
+	) {
+		this.logger = logger.child({ service: SERVICE_NAME });
+	}
+
+	isEnabled = () => this.oidcConfig !== null;
+
+	private oidc = (): OidcConfig => {
+		const config = this.oidcConfig;
+		if (!config) throw new AppError(oidcErrors.notConfigured, { service: SERVICE_NAME });
+		return config;
+	};
+
+	private config = (): Promise<client.Configuration> => {
+		const { issuer, clientId, clientSecret } = this.oidc();
+		this.configuration ??= this.discover(new URL(issuer), clientId, clientSecret).catch((error: unknown) => {
+			this.configuration = null; // retry discovery on the next sign-in
+			throw error;
+		});
+		return this.configuration;
+	};
+
+	start = async () => {
+		const config = await this.config();
+		const pending: PendingSignIn = { state: client.randomState(), nonce: client.randomNonce(), verifier: client.randomPKCECodeVerifier() };
+		const url = client.buildAuthorizationUrl(config, {
+			redirect_uri: this.oidc().redirectUri,
+			scope: this.oidc().scopes,
+			state: pending.state,
+			nonce: pending.nonce,
+			code_challenge: await client.calculatePKCECodeChallenge(pending.verifier),
+			code_challenge_method: "S256",
+		});
+		const { jwtSecret } = this.settingsService.getSettings();
+		return { redirectTo: url.href, pending: jwt.sign(pending, jwtSecret, { expiresIn: STATE_TTL }) };
+	};
+
+	finish = async (callbackQuery: string, pending: string | undefined, ip?: string) => {
+		const settings = this.settingsService.getSettings();
+		const { redirectUri, tenantClaim, roleClaim, adminRole } = this.oidc();
+
+		let claims: client.IDToken;
+		let accessToken: string;
+		try {
+			if (!pending) throw new Error("No sign-in in progress");
+			const expected = jwt.verify(pending, settings.jwtSecret) as PendingSignIn;
+			const currentUrl = new URL(redirectUri);
+			currentUrl.search = callbackQuery;
+			const tokens = await client.authorizationCodeGrant(await this.config(), currentUrl, {
+				pkceCodeVerifier: expected.verifier,
+				expectedState: expected.state,
+				expectedNonce: expected.nonce,
+			});
+			const idClaims = tokens.claims();
+			if (!idClaims) throw new Error("No ID token");
+			claims = idClaims;
+			accessToken = tokens.access_token;
+		} catch (error: unknown) {
+			throw new AppError(oidcErrors.signInFailed, {
+				message: error instanceof Error ? error.message : undefined,
+				service: SERVICE_NAME,
+				details: { error },
+			});
+		}
+
+		const customer = claims[tenantClaim];
+		if (typeof customer !== "string" || customer === "") throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
+
+		const email = typeof claims.email === "string" ? claims.email : await this.emailFromUserInfo(accessToken, claims.sub);
+		const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole) ? ["admin"] : ["user"];
+		const user = await runAsSystem(() => this.provision(customer, claims, email, role));
+		this.logger.info({ userId: user.id, teamId: user.teamId }, "Signed in with the provider");
+		await this.auditLogService.record({ teamId: user.teamId, action: "sign-in", actorId: user.id, ip });
+		return this.userService.issueToken({ ...user, avatarImage: "" }, settings);
+	};
+
+	private emailFromUserInfo = async (accessToken: string, sub: string): Promise<string> => {
+		const info = await client.fetchUserInfo(await this.config(), accessToken, sub);
+		if (typeof info.email !== "string") throw new AppError(oidcErrors.signInFailed, { message: "The provider sent no email", service: SERVICE_NAME });
+		return info.email;
+	};
+
+	// One customer = one team, made on its first sign-in. The provider decides the role on every sign-in, never superadmin.
+	private provision = async (customer: string, claims: client.IDToken, email: string, role: UserRole[]): Promise<UserResponse> => {
+		const { teamId } = await this.customersRepository.findOrCreate(customer);
+		const linkedUserId = await this.identitiesRepository.findUserIdBySubject(claims.sub);
+		if (linkedUserId) {
+			const existing = await this.usersRepository.findById(linkedUserId);
+			if (existing.teamId !== teamId) throw new AppError(oidcErrors.otherCustomer, { service: SERVICE_NAME });
+			const sameRole = existing.role.length === role.length && existing.role.every((r) => role.includes(r));
+			return sameRole ? existing : this.usersRepository.updateById(existing.id, { role });
+		}
+		let user: UserResponse;
+		try {
+			user = await this.usersRepository.create({
+				firstName: typeof claims.given_name === "string" ? claims.given_name : (email.split("@")[0] ?? email),
+				lastName: typeof claims.family_name === "string" ? claims.family_name : "-", // the model requires one
+				email,
+				// never usable: password sign-in and recovery refuse provider accounts
+				password: bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10),
+				role,
+				teamId,
+				isVerified: true,
+			});
+		} catch (error: unknown) {
+			if (typeof error === "object" && error !== null && "code" in error && error.code === MONGO_DUPLICATE_KEY) {
+				throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
+			}
+			throw error;
+		}
+		await this.identitiesRepository.link(claims.sub, user.id);
+		return user;
+	};
+}

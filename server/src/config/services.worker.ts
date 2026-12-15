@@ -1,4 +1,5 @@
 import { Resolver } from "dns/promises";
+import { saas } from "@/saas/index.js";
 import { execFile, spawn } from "node:child_process";
 import got from "got";
 import ping from "ping";
@@ -173,7 +174,7 @@ export const buildWorker = async (shared: SharedServices, envSettings: EnvConfig
 		checkRollupService
 	);
 
-	const handlers: JobHandlers = {
+	const handlers: JobHandlers = saas.scopeJobHandlers({
 		check: pipeline.handleCheck,
 		evaluate: pipeline.handleEvaluate,
 		"rollup-checks": workerHelper.getRollupChecksJob(),
@@ -184,7 +185,7 @@ export const buildWorker = async (shared: SharedServices, envSettings: EnvConfig
 		"connect-heartbeat": workerHelper.getConnectHeartbeatJob(),
 		"connect-operation": () => connectOperationService.handleJob(),
 		"connect-backup": () => connectScheduleService.handleJob(),
-	};
+	});
 
 	const worker = new DBQueueWorker({
 		logger,

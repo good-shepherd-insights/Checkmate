@@ -1,0 +1,61 @@
+import { RequestHandler } from "express";
+import { Handler } from "@/api/controllers/controllerUtils.js";
+import type { IOidcService } from "@/saas/oidc/oidc.service.js";
+import type { OidcConfig } from "@/saas/config.js";
+import type { ISettingsService } from "@/domain/app-settings/app-settings.service.js";
+import { AppError } from "@/utils/AppError.js";
+import type { ILogger } from "@/utils/logger/logger.js";
+import { MS_PER_MINUTE } from "@/utils/time.js";
+
+const SERVICE_NAME = "OidcController";
+const PENDING_COOKIE = "checkmate_oidc";
+const PENDING_COOKIE_PATH = "/api/v1/auth/oidc";
+
+export interface IOidcController {
+	start: RequestHandler;
+	callback: RequestHandler;
+}
+
+class OidcController implements IOidcController {
+	private logger: ILogger;
+
+	constructor(
+		private oidcService: IOidcService,
+		private oidcConfig: OidcConfig | null,
+		private settingsService: ISettingsService,
+		logger: ILogger
+	) {
+		this.logger = logger.child({ service: SERVICE_NAME });
+	}
+
+	start: Handler = async (_req, res) => {
+		const { redirectTo, pending } = await this.oidcService.start();
+		res.cookie(PENDING_COOKIE, pending, {
+			httpOnly: true,
+			sameSite: "lax", // sent on the provider's top-level redirect back
+			secure: this.oidcConfig?.redirectUri.startsWith("https://") ?? true,
+			path: PENDING_COOKIE_PATH,
+			maxAge: 10 * MS_PER_MINUTE,
+		});
+		res.redirect(redirectTo);
+	};
+
+	// The browser lands here, so failures go back to the login page rather than to a JSON body
+	callback: Handler = async (req, res) => {
+		const { clientHost } = this.settingsService.getSettings();
+		const query = req.originalUrl.split("?")[1] ?? "";
+		const pending: unknown = req.cookies?.[PENDING_COOKIE];
+		res.clearCookie(PENDING_COOKIE, { path: PENDING_COOKIE_PATH });
+		try {
+			const token = await this.oidcService.finish(query, typeof pending === "string" ? pending : undefined, req.ip);
+			// fragment, so the token never reaches a server log or a Referer header
+			res.redirect(`${clientHost}/oidc/callback#token=${encodeURIComponent(token)}`);
+		} catch (error: unknown) {
+			if (!(error instanceof AppError)) throw error;
+			this.logger.warn({ err: error, status: error.status }, "Sign-in with the provider failed");
+			res.redirect(`${clientHost}/login?signInError=${error.status}`);
+		}
+	};
+}
+
+export default OidcController;
