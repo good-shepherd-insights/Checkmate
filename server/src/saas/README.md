@@ -6,16 +6,16 @@ Everything that turns Checkmate into a multi-customer service lives in this fold
 
 These are the only upstream files this mode touches; the client's own code lives in `client/src/saas`. Keep it that way: add new behaviour here, not in upstream files.
 
-| File                                              | Hook                                                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `server/src/index.ts`                             | `import "@/saas/register.js"` before any model, so the model plugins reach every model; `saas.runStartup(startApp)` runs startup as system |
-| `server/src/config/routes.ts`                     | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                             |
-| `server/src/config/services.worker.ts`            | `saas.scopeJobHandlers({...})` around the job handler map                                                                                  |
-| `server/package.json`, `server/package-lock.json` | the `openid-client` dependency                                                                                                             |
-| `client/src/Pages/Auth/Login/index.tsx`           | `<ProviderSignIn />`: straight to Beacon, the sign-in error, and finishing sign-in                                                         |
-| `client/src/Pages/CreateMonitor/index.tsx`        | `useHiddenMonitorTypes()` filters paid types the team has not switched on                                                                  |
-| `client/src/Components/sidebar/index.tsx`         | `useHiddenSections()` hides paid sections and, for customers, the installation's logs                                                      |
-| `client/src/Pages/Dashboard/index.tsx`            | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                  |
+| File                                              | Hook                                                                                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/src/index.ts`                             | `import "@/saas/register.js"` before any model, so the model plugins reach every model; `saas.runStartup(startApp)` runs startup as system   |
+| `server/src/config/routes.ts`                     | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                               |
+| `server/src/config/services.worker.ts`            | `saas.scopeJobHandlers({...})` around the job handler map                                                                                    |
+| `server/package.json`, `server/package-lock.json` | the `openid-client` dependency                                                                                                               |
+| `client/src/Pages/Auth/Login/index.tsx`           | `<ProviderSignIn />`: straight to Beacon, the sign-in error, and finishing sign-in                                                           |
+| `client/src/Pages/CreateMonitor/index.tsx`        | `useHiddenMonitorTypes()` filters paid types the team has not switched on                                                                    |
+| `client/src/Components/sidebar/index.tsx`         | `useHiddenSections()` hides paid sections and, for customers, the installation's logs                                                        |
+| `client/src/Pages/Dashboard/index.tsx`            | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                    |
 | `client/src/App.tsx`                              | `useSaasTheme()` gives every screen style C in hosted mode; `<SaasRoutes>` adds `/beacon` around upstream's routes and sends customers there |
 
 ## What it does

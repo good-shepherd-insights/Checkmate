@@ -18,7 +18,15 @@ const settingsBody = z
 	.object({
 		credit: z.boolean(),
 		credit_position: z.enum(["right", "left", "bottom"]),
-		recache: z.object({ hours: z.number().min(1).max(8760), rules: z.array(z.object({ prefix: z.string().startsWith("/"), hours: z.number().min(1).max(8760) })).max(100).optional() }).nullable(),
+		recache: z
+			.object({
+				hours: z.number().min(1).max(8760),
+				rules: z
+					.array(z.object({ prefix: z.string().startsWith("/"), hours: z.number().min(1).max(8760) }))
+					.max(100)
+					.optional(),
+			})
+			.nullable(),
 		shield: z.boolean(),
 	})
 	.partial()
@@ -33,12 +41,7 @@ const requireAdmin: RequestHandler = (req, _res, next) =>
  * (saas_sites runs under the tenant guard), so every Beacon read and write below is on one of the caller's own sites.
  * Another team's site answers the same 404 as a site that doesn't exist.
  */
-export const createSitesRouter = (
-	beacon: BeaconClient,
-	setup: Setup,
-	agency: Agency,
-	services: Pick<ApiServices, "monitorService">
-) => {
+export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Agency, services: Pick<ApiServices, "monitorService">) => {
 	const router = Router();
 
 	const owned = async (req: Request): Promise<string> => {
@@ -51,7 +54,10 @@ export const createSitesRouter = (
 
 	router.get("/", async (_req, res) => {
 		const sites = await SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1 }).sort({ createdAt: 1 }).lean();
-		send(res, sites.map((s) => ({ id: String(s._id), hostname: s.hostname ?? null, state: s.state, monitorId: s.monitorId ? String(s.monitorId) : null })));
+		send(
+			res,
+			sites.map((s) => ({ id: String(s._id), hostname: s.hostname ?? null, state: s.state, monitorId: s.monitorId ? String(s.monitorId) : null }))
+		);
 	});
 
 	// Add a website: returns connect's page for the browser

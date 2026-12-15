@@ -56,7 +56,10 @@ export const createAgency = (
 								() => null
 							)
 						: null,
-					beacon.crawlers(site.hostname ?? "", CRAWLER_DAYS).then((r) => visits(r as Crawlers), () => null),
+					beacon.crawlers(site.hostname ?? "", CRAWLER_DAYS).then(
+						(r) => visits(r as Crawlers),
+						() => null
+					),
 				]);
 				return { hostname: site.hostname, status: uptime?.status ?? null, uptime: uptime?.uptime ?? null, crawlerVisits: crawlers };
 			})

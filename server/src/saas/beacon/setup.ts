@@ -90,25 +90,29 @@ export const createSetup = (
 				if (!site || site.state === "live") return true;
 				const session = await connect<ConnectSession>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
 				const teamId = String(site.teamId);
-				await runAsTeam(teamId, async () => {
-					if (session.status !== "live" || !session.domain) {
-						const state = CONNECT_STATE[session.status];
-						if (state) await SiteModel.updateOne({ _id: site._id }, { $set: { state } });
-						return;
-					}
-					const hostname = session.domain;
-					try {
-						await SiteModel.updateOne({ _id: site._id }, { $set: { hostname } }); // unique: one owner per website
-						await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
-						const monitorId = site.monitorId ? String(site.monitorId) : await turnOnMonitor(teamId, String(site.userId), hostname);
-						await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, state: "live" }, $unset: { failure: 1 } });
-					} catch (error) {
-						const failure = error instanceof Error ? error.message : String(error);
-						await SiteModel.updateOne({ _id: site._id }, { $set: { state: "failed", failure } });
-						services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
-						throw error; // non-2xx: connect sends domain.live again later
-					}
-				}, String(site.userId));
+				await runAsTeam(
+					teamId,
+					async () => {
+						if (session.status !== "live" || !session.domain) {
+							const state = CONNECT_STATE[session.status];
+							if (state) await SiteModel.updateOne({ _id: site._id }, { $set: { state } });
+							return;
+						}
+						const hostname = session.domain;
+						try {
+							await SiteModel.updateOne({ _id: site._id }, { $set: { hostname } }); // unique: one owner per website
+							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
+							const monitorId = site.monitorId ? String(site.monitorId) : await turnOnMonitor(teamId, String(site.userId), hostname);
+							await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, state: "live" }, $unset: { failure: 1 } });
+						} catch (error) {
+							const failure = error instanceof Error ? error.message : String(error);
+							await SiteModel.updateOne({ _id: site._id }, { $set: { state: "failed", failure } });
+							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
+							throw error; // non-2xx: connect sends domain.live again later
+						}
+					},
+					String(site.userId)
+				);
 				return true;
 			} finally {
 				running.delete(sessionId);

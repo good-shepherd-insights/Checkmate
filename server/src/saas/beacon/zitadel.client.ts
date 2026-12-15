@@ -32,16 +32,14 @@ export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
 			profile: { givenName: name, familyName: "-" },
 			email: { email, isVerified: false },
 		});
-		if (admin)
-			await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
+		if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
 		await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
 		return userId;
 	};
 
 	return {
 		orgName: async (orgId: string) =>
-			(await call<{ result?: { name: string }[] }>("/v2/organizations/_search", { queries: [{ idQuery: { id: orgId } }] })).result?.[0]
-				?.name ?? null,
+			(await call<{ result?: { name: string }[] }>("/v2/organizations/_search", { queries: [{ idQuery: { id: orgId } }] })).result?.[0]?.name ?? null,
 
 		/**
 		 * A new customer: its organization with the Beacon sign-in wording (an organization's wording does not inherit
@@ -71,7 +69,12 @@ export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
 			const admins = new Set((grants.result ?? []).filter((g) => g.roleKeys?.includes(ADMIN_ROLE)).map((g) => g.userId));
 			return (users.result ?? [])
 				.filter((u) => u.human)
-				.map((u) => ({ userId: u.userId, name: u.human?.profile?.displayName ?? "", email: u.human?.email?.email ?? "", admin: admins.has(u.userId) }));
+				.map((u) => ({
+					userId: u.userId,
+					name: u.human?.profile?.displayName ?? "",
+					email: u.human?.email?.email ?? "",
+					admin: admins.has(u.userId),
+				}));
 		},
 
 		// A teammate in an existing organization; the project grant to it already exists
