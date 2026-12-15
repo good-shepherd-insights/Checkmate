@@ -51,7 +51,10 @@ export const Crawlers = () => {
 						<Note>{t("saas.beacon.overview.noVisits")}</Note>
 					))}
 			</Card>
-			<Card title={t("saas.beacon.crawlers.every")}>
+			<Card
+				scroll
+				title={t("saas.beacon.crawlers.every")}
+			>
 				<DataTable
 					rows={data?.crawlers ?? []}
 					rowKey={(r) => r.crawler}

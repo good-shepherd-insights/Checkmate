@@ -22,7 +22,10 @@ export const Websites = () => {
 				title={t("saas.beacon.websites.title")}
 				sub={t("saas.beacon.websites.lead")}
 			/>
-			<Card title={t("saas.beacon.websites.count", { count: sites.length })}>
+			<Card
+				scroll
+				title={t("saas.beacon.websites.count", { count: sites.length })}
+			>
 				<DataTable
 					rows={sites}
 					rowKey={(s) => s.id}

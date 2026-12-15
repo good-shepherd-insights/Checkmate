@@ -79,6 +79,7 @@ export const Pages = () => {
 				}
 			/>
 			<Card
+				scroll
 				title={
 					renders &&
 					t("saas.beacon.pages.count", {

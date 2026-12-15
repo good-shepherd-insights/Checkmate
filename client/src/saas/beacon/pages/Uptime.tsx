@@ -118,7 +118,10 @@ export const Uptime = () => {
 				)}
 				{data && !buckets.length && <Note>{t("saas.beacon.uptime.noChecks")}</Note>}
 			</Card>
-			<Card title={t("saas.beacon.uptime.incidents")}>
+			<Card
+				scroll
+				title={t("saas.beacon.uptime.incidents")}
+			>
 				{incidents && !incidents.incidents.length && (
 					<Note>{t("saas.beacon.uptime.noIncidents")}</Note>
 				)}

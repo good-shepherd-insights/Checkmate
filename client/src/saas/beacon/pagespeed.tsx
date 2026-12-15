@@ -19,7 +19,7 @@ import { PLACEHOLDER } from "@/Utils/FormatUtils";
 import type { PageSpeedDetailsResponse } from "@/Types/Monitor";
 import { dateAxis } from "@/saas/beacon/chartAxis";
 import { CATEGORIES, latestOf, scoreBand } from "@/saas/beacon/status";
-import { Card, Chip, Grid, Note } from "@/saas/beacon/ui";
+import { Card, Chip, Note, Row } from "@/saas/beacon/ui";
 
 const GOOD = 90;
 const TREND_HEIGHT = 96;
@@ -95,7 +95,7 @@ export const ScoreTrend = ({
 	);
 };
 
-// Overview's PageSpeed card: the four scores in a row, and a link to the details
+// Overview's PageSpeed card: the four scores, one per row, and a link to the details
 export const PageSpeedCard = ({
 	hostname,
 	data,
@@ -108,6 +108,7 @@ export const PageSpeedCard = ({
 	const latest = latestOf(data);
 	return (
 		<Card
+			scroll
 			title={t("saas.beacon.pagespeed.title")}
 			aside={
 				<Button
@@ -119,29 +120,28 @@ export const PageSpeedCard = ({
 				</Button>
 			}
 		>
-			<Grid>
+			<Stack>
 				{CATEGORIES.map((c) => {
 					const score = latest?.[c];
 					return (
-						<Stack
+						<Row
 							key={c}
-							gap={LAYOUT.XXS}
+							title={t(`saas.beacon.pagespeed.${c}`)}
 						>
-							<Typography variant="body2">{t(`saas.beacon.pagespeed.${c}`)}</Typography>
 							<Stack
 								direction="row"
 								alignItems="center"
 								gap={LAYOUT.XS}
 							>
-								<Typography variant="h3">
+								<Typography variant="h2">
 									{score === undefined ? PLACEHOLDER : Math.round(score)}
 								</Typography>
 								{score !== undefined && <ScoreChip score={score} />}
 							</Stack>
-						</Stack>
+						</Row>
 					);
 				})}
-			</Grid>
+			</Stack>
 			<Note>
 				{latest
 					? t("saas.beacon.pagespeed.cardNote", {

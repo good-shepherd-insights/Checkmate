@@ -13,6 +13,7 @@ import { useMe } from "@/saas/beacon/api";
 import { AccountMenu } from "@/saas/beacon/AccountMenu";
 import { AgencyBar } from "@/saas/beacon/AgencyBar";
 import { Nav } from "@/saas/beacon/Nav";
+import { Page } from "@/saas/beacon/ui";
 import { navFor } from "@/saas/beacon/navItems";
 import { SiteSwitcher } from "@/saas/beacon/SiteSwitcher";
 import mark from "@/saas/beacon/mark.svg";
@@ -63,54 +64,67 @@ export const Shell = () => {
 	return (
 		<Box
 			minHeight="100vh"
+			height={{ md: "100vh" }}
 			display="flex"
 			flexDirection="column"
 			bgcolor={theme.palette.background.default}
 		>
-			{me?.client && (
-				<AgencyBar
-					client={me.client.name ?? ""}
-					agency={me.name ?? ""}
-					home={me.homeTeamId}
-					hostname={hostname}
-				/>
-			)}
-			<Header>
-				<Logo />
-				{!agencyHome && <SiteSwitcher hostname={hostname} />}
-				<Nav items={nav} />
-				<Stack
-					direction="row"
-					gap={LAYOUT.SM}
-					ml="auto"
-					alignItems="center"
-				>
-					{!agencyHome && (
-						<Box display={{ xs: "none", md: "block" }}>
-							<Button
-								variant="outlined"
-								component={RouterLink}
-								to="/beacon/add"
-							>
-								{t("saas.beacon.nav.addWebsite")}
-							</Button>
-						</Box>
-					)}
-					<AccountMenu />
-				</Stack>
-			</Header>
-			<Container
-				component="main"
-				maxWidth="lg"
-				sx={{ flex: 1 }}
+			<Box
+				position={{ xs: "sticky", md: "static" }}
+				top={0}
+				zIndex={theme.zIndex.appBar}
 			>
-				<Stack
-					gap={LAYOUT.XL}
-					py={{ xs: LAYOUT.MD, md: LAYOUT.XXL }}
+				{me?.client && (
+					<AgencyBar
+						client={me.client.name ?? ""}
+						agency={me.name ?? ""}
+						home={me.homeTeamId}
+						hostname={hostname}
+					/>
+				)}
+				<Header>
+					<Logo />
+					{!agencyHome && <SiteSwitcher hostname={hostname} />}
+					<Nav items={nav} />
+					<Stack
+						direction="row"
+						gap={LAYOUT.SM}
+						ml="auto"
+						alignItems="center"
+					>
+						{!agencyHome && (
+							<Box display={{ xs: "none", md: "block" }}>
+								<Button
+									variant="outlined"
+									component={RouterLink}
+									to="/beacon/add"
+								>
+									{t("saas.beacon.nav.addWebsite")}
+								</Button>
+							</Box>
+						)}
+						<AccountMenu />
+					</Stack>
+				</Header>
+			</Box>
+			{/* A desktop page fills what is left under the header (see Page); this scrolls only if it cannot fit */}
+			<Box
+				flex={1}
+				minHeight={0}
+				overflow={{ md: "auto" }}
+				display="flex"
+				flexDirection="column"
+				sx={{ "& > main": { flex: 1, minHeight: 0 } }}
+			>
+				<Container
+					component="main"
+					maxWidth="lg"
 				>
-					<Outlet />
-				</Stack>
-			</Container>
+					<Page>
+						<Outlet />
+					</Page>
+				</Container>
+			</Box>
 			<Nav
 				items={nav}
 				phone

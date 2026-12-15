@@ -225,7 +225,10 @@ export const Google = () => {
 					/>
 				</Card>
 			</Split>
-			<Card title={t("saas.beacon.google.indexed")}>
+			<Card
+				scroll
+				title={t("saas.beacon.google.indexed")}
+			>
 				{renders && !pages && <Note>{t("saas.beacon.google.checking")}</Note>}
 				<DataTable
 					rows={pages ?? []}

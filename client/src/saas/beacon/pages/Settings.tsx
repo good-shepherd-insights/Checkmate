@@ -122,7 +122,10 @@ export const Settings = () => {
 					</>
 				)}
 			</Card>
-			<Card title={t("saas.beacon.settings.team")}>
+			<Card
+				scroll
+				title={t("saas.beacon.settings.team")}
+			>
 				<DataTable
 					rows={members ?? []}
 					rowKey={(m) => m.userId}

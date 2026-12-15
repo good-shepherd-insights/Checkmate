@@ -113,97 +113,116 @@ export const Overview = () => {
 					note={t("saas.beacon.overview.pagesReadyNote")}
 				/>
 			</Grid>
-			<Split wide>
-				<Card title={t("saas.beacon.overview.perDay")}>
-					{crawlers &&
-						(visitsOf(crawlers.daily) ? (
-							<CrawlerChart daily={crawlers.daily} />
-						) : (
-							<Note>{t("saas.beacon.overview.noVisits")}</Note>
-						))}
-				</Card>
-				<Card title={t("saas.beacon.overview.setup")}>
-					<Stack gap={LAYOUT.MD}>
-						<Step
-							state="done"
-							title={t("saas.beacon.overview.domain")}
-							note={t("saas.beacon.overview.domainNote")}
-						/>
-						<Step
-							state={site?.monitorId ? "done" : "todo"}
-							title={t("saas.beacon.overview.monitor")}
-							note={t("saas.beacon.overview.monitorNote")}
-						/>
-						<Step
-							state={renders && ready === renders.sitemap_pages && ready ? "done" : "now"}
-							title={t("saas.beacon.overview.pages")}
-							note={t("saas.beacon.overview.pagesNote")}
-						/>
-						<Step
-							state={google?.email ? "done" : "todo"}
-							title={t("saas.beacon.overview.google")}
-							note={t("saas.beacon.overview.googleNote")}
-						/>
-					</Stack>
-					{google?.available && !google.email && (
-						<Button
-							component={RouterLink}
-							to={`/beacon/${hostname}/google`}
-							variant="contained"
-						>
-							{t("saas.beacon.google.connect")}
-						</Button>
-					)}
-				</Card>
-			</Split>
-			<PageSpeedCard
-				hostname={hostname}
-				data={pagespeed}
-			/>
-			<Split>
-				<Card
-					title={t("saas.beacon.overview.topCrawlers")}
-					aside={
-						<Button
-							component={RouterLink}
-							to={`/beacon/${hostname}/crawlers`}
-							variant="text"
-						>
-							{t("saas.beacon.overview.seeAll")}
-						</Button>
-					}
-				>
-					<DataTable
-						rows={top.slice(0, TOP)}
-						rowKey={(r) => r.crawler}
-						columns={crawlerColumns}
+			{/* The two lower rows share the height left on a desktop */}
+			<Stack
+				gap={LAYOUT.MD}
+				sx={{ "& > *": { md: { flex: 1, minHeight: 0 } } }}
+			>
+				<Split wide>
+					<Card
+						scroll
+						title={t("saas.beacon.overview.perDay")}
+					>
+						{crawlers &&
+							(visitsOf(crawlers.daily) ? (
+								<CrawlerChart
+									daily={crawlers.daily}
+									fill
+								/>
+							) : (
+								<Note>{t("saas.beacon.overview.noVisits")}</Note>
+							))}
+					</Card>
+					<PageSpeedCard
+						hostname={hostname}
+						data={pagespeed}
 					/>
-				</Card>
-				<Card
-					title={t("saas.beacon.overview.pagesReady")}
-					aside={
-						renders && (
+				</Split>
+				<Grid columns={3}>
+					<Card
+						scroll
+						title={t("saas.beacon.overview.topCrawlers")}
+						aside={
 							<Button
 								component={RouterLink}
-								to={`/beacon/${hostname}/pages`}
+								to={`/beacon/${hostname}/crawlers`}
 								variant="text"
 							>
-								{t("saas.beacon.overview.seeAllCount", { count: renders.pages.length })}
+								{t("saas.beacon.overview.seeAll")}
 							</Button>
-						)
-					}
-				>
-					{renders && !renders.pages.length && (
-						<Note>{t("saas.beacon.overview.noPages")}</Note>
-					)}
-					<DataTable
-						rows={(renders?.pages ?? []).slice(0, TOP)}
-						rowKey={(p) => p.path}
-						columns={pageColumns}
-					/>
-					<Note>{t("saas.beacon.overview.refreshNote")}</Note>
-				</Card>
-			</Split>
+						}
+					>
+						<DataTable
+							rows={top.slice(0, TOP)}
+							rowKey={(r) => r.crawler}
+							columns={crawlerColumns.slice(0, 3)}
+						/>
+					</Card>
+					<Card
+						scroll
+						title={t("saas.beacon.overview.pagesReady")}
+						aside={
+							renders && (
+								<Button
+									component={RouterLink}
+									to={`/beacon/${hostname}/pages`}
+									variant="text"
+								>
+									{t("saas.beacon.overview.seeAllCount", { count: renders.pages.length })}
+								</Button>
+							)
+						}
+					>
+						{renders && !renders.pages.length && (
+							<Note>{t("saas.beacon.overview.noPages")}</Note>
+						)}
+						<DataTable
+							rows={(renders?.pages ?? []).slice(0, TOP)}
+							rowKey={(p) => p.path}
+							columns={[pageColumns[0], pageColumns[2]]}
+						/>
+						<Note>{t("saas.beacon.overview.refreshNote")}</Note>
+					</Card>
+					<Card
+						scroll
+						title={t("saas.beacon.overview.setup")}
+					>
+						<Stack gap={LAYOUT.MD}>
+							<Step
+								state="done"
+								title={t("saas.beacon.overview.domain")}
+								note={t("saas.beacon.overview.domainNote")}
+							/>
+							<Step
+								state={site?.monitorId ? "done" : "todo"}
+								title={t("saas.beacon.overview.monitor")}
+								note={t("saas.beacon.overview.monitorNote")}
+							/>
+							<Step
+								state={
+									renders && ready === renders.sitemap_pages && ready ? "done" : "now"
+								}
+								title={t("saas.beacon.overview.pages")}
+								note={t("saas.beacon.overview.pagesNote")}
+							/>
+							<Step
+								state={google?.email ? "done" : "todo"}
+								title={t("saas.beacon.overview.google")}
+								note={t("saas.beacon.overview.googleNote")}
+							/>
+						</Stack>
+						{google?.available && !google.email && (
+							<Button
+								component={RouterLink}
+								to={`/beacon/${hostname}/google`}
+								variant="contained"
+							>
+								{t("saas.beacon.google.connect")}
+							</Button>
+						)}
+					</Card>
+				</Grid>
+			</Stack>
 		</>
 	);
 };

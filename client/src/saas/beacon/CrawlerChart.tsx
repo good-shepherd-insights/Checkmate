@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
@@ -14,7 +15,14 @@ const SERIES = ["search", "ai", "other"] as const;
 const CHART_HEIGHT = 240;
 
 // Crawler visits per day, stacked: search, AI, and everything else (social, tools, the rest)
-export const CrawlerChart = ({ daily }: { daily: Crawlers["daily"] }) => {
+// fill: on a desktop the chart takes the height its card is given (a card with scroll), instead of a fixed one
+export const CrawlerChart = ({
+	daily,
+	fill = false,
+}: {
+	daily: Crawlers["daily"];
+	fill?: boolean;
+}) => {
 	const { t } = useTranslation();
 	const theme = useTheme();
 	const formatDate = useFormatDate();
@@ -26,7 +34,11 @@ export const CrawlerChart = ({ daily }: { daily: Crawlers["daily"] }) => {
 		other: (r.social ?? 0) + (r.tool ?? 0) + (r.other ?? 0),
 	}));
 	return (
-		<Stack gap={LAYOUT.SM}>
+		<Stack
+			gap={LAYOUT.SM}
+			flex={1}
+			minHeight={0}
+		>
 			<Stack
 				direction="row"
 				gap={LAYOUT.MD}
@@ -46,46 +58,52 @@ export const CrawlerChart = ({ daily }: { daily: Crawlers["daily"] }) => {
 					</Stack>
 				))}
 			</Stack>
-			<ResponsiveContainer
-				width="100%"
-				height={CHART_HEIGHT}
+			<Box
+				flex={1}
+				minHeight={0}
+				height={fill ? { xs: CHART_HEIGHT, md: "auto" } : CHART_HEIGHT}
 			>
-				<BarChart
-					data={rows}
-					margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+				<ResponsiveContainer
+					width="100%"
+					height="100%"
 				>
-					<XAxis
-						dataKey="day"
-						{...dateAxis(
-							theme,
-							(day) => formatDate(day, "dateShort"),
-							rows[0]?.day,
-							rows.at(-1)?.day
-						)}
-					/>
-					<Tooltip
-						cursor={{ fill: theme.palette.action.selected }}
-						labelFormatter={(day: string) => formatDate(day, "date")}
-						formatter={(value: number, name: string) => [
-							formatNumber(value),
-							t(`saas.beacon.overview.series.${name}`),
-						]}
-						contentStyle={{
-							borderRadius: theme.shape.borderRadius,
-							borderColor: theme.palette.divider,
-						}}
-					/>
-					{SERIES.map((key, i) => (
-						<Bar
-							key={key}
-							dataKey={key}
-							stackId="visits"
-							fill={colour(i)}
-							isAnimationActive={false}
+					<BarChart
+						data={rows}
+						margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+					>
+						<XAxis
+							dataKey="day"
+							{...dateAxis(
+								theme,
+								(day) => formatDate(day, "dateShort"),
+								rows[0]?.day,
+								rows.at(-1)?.day
+							)}
 						/>
-					))}
-				</BarChart>
-			</ResponsiveContainer>
+						<Tooltip
+							cursor={{ fill: theme.palette.action.selected }}
+							labelFormatter={(day: string) => formatDate(day, "date")}
+							formatter={(value: number, name: string) => [
+								formatNumber(value),
+								t(`saas.beacon.overview.series.${name}`),
+							]}
+							contentStyle={{
+								borderRadius: theme.shape.borderRadius,
+								borderColor: theme.palette.divider,
+							}}
+						/>
+						{SERIES.map((key, i) => (
+							<Bar
+								key={key}
+								dataKey={key}
+								stackId="visits"
+								fill={colour(i)}
+								isAnimationActive={false}
+							/>
+						))}
+					</BarChart>
+				</ResponsiveContainer>
+			</Box>
 		</Stack>
 	);
 };

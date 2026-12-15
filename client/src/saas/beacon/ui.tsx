@@ -21,10 +21,13 @@ import { BADGE_HEIGHT, LAYOUT, SPACING, STATUS_DOT_SIZE } from "@/Utils/Theme/co
 export const Card = ({
 	title,
 	aside,
+	scroll = false,
 	children,
 }: {
 	title?: ReactNode;
 	aside?: ReactNode;
+	// On a desktop the card keeps the height its row gives it and its body scrolls (a table's header stays put)
+	scroll?: boolean;
 	children?: ReactNode;
 }) => (
 	<Stack
@@ -32,6 +35,7 @@ export const Card = ({
 		p={{ xs: LAYOUT.MD, md: LAYOUT.XL }}
 		gap={LAYOUT.SM}
 		minWidth={0}
+		minHeight={0}
 	>
 		{(title || aside) && (
 			<Stack
@@ -39,11 +43,41 @@ export const Card = ({
 				justifyContent="space-between"
 				alignItems="baseline"
 				gap={LAYOUT.SM}
+				flex="none"
 			>
 				{title && <Typography variant="h2">{title}</Typography>}
 				{aside}
 			</Stack>
 		)}
+		{scroll ? (
+			<Stack
+				gap={LAYOUT.SM}
+				flex={1}
+				minHeight={0}
+				overflow={{ md: "auto" }}
+			>
+				{children}
+			</Stack>
+		) : (
+			children
+		)}
+	</Stack>
+);
+
+/**
+ * A page's body. On a desktop it fills the window under the header and never scrolls: its last row takes the
+ * height left, and scrolling cards in it scroll inside. A phone scrolls the page as usual.
+ */
+export const Page = ({ children }: { children: ReactNode }) => (
+	<Stack
+		gap={LAYOUT.MD}
+		py={{ xs: LAYOUT.MD, md: LAYOUT.LG }}
+		height="100%"
+		sx={{
+			"& > *": { flexShrink: 0 },
+			"& > :last-child": { md: { flex: 1, minHeight: 0 } },
+		}}
+	>
 		{children}
 	</Stack>
 );
@@ -113,12 +147,13 @@ export const Grid = ({
 			xs: columns === 1 ? "1fr" : "repeat(2, minmax(0, 1fr))",
 			md: `repeat(${columns}, minmax(0, 1fr))`,
 		}}
+		gridAutoRows={{ md: "minmax(0, 1fr)" }}
 	>
 		{children}
 	</Box>
 );
 
-// Two cards side by side on a desktop (the first wider), stacked on a phone
+// Two cards side by side on a desktop (wide: the first spans two of three columns), stacked on a phone
 export const Split = ({
 	wide = false,
 	children,
@@ -131,8 +166,9 @@ export const Split = ({
 		gap={LAYOUT.MD}
 		gridTemplateColumns={{
 			xs: "minmax(0, 1fr)",
-			md: wide ? "minmax(0, 2.4fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+			md: wide ? "minmax(0, 2fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
 		}}
+		gridAutoRows={{ md: "minmax(0, 1fr)" }}
 	>
 		{children}
 	</Box>
@@ -273,11 +309,17 @@ export const DataTable = <R,>({
 	const display = (c: Column<R>) =>
 		c.phone === false ? { xs: "none", md: "table-cell" } : undefined;
 	return (
-		<Box overflow="auto">
+		<Box
+			overflow="auto"
+			flex={{ md: "0 1 auto" }}
+			minHeight={0}
+		>
 			<Table
 				size="small"
+				stickyHeader
 				sx={{
 					"& th": {
+						bgcolor: theme.palette.background.paper,
 						color: theme.palette.text.secondary,
 						fontWeight: fontWeights.medium,
 						borderBottom: `1px solid ${theme.palette.text.primary}`,
@@ -389,7 +431,7 @@ export const Row = ({
 			alignItems="center"
 			justifyContent="space-between"
 			gap={LAYOUT.MD}
-			py={LAYOUT.SM}
+			py={LAYOUT.XS}
 			borderBottom={`1px solid ${theme.palette.divider}`}
 		>
 			<Stack
