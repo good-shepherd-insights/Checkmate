@@ -1,19 +1,11 @@
-import "./enableSaas.ts";
-// Stand-ins for Beacon and connect, on this machine, before the hosted config is read
-const STUB_PORT = 47_311;
-Object.assign(process.env, {
-	BEACON_API_URL: `http://127.0.0.1:${STUB_PORT}/beacon`,
-	BEACON_API_TOKEN: "beacon-test-token",
-	CONNECT_API_URL: `http://127.0.0.1:${STUB_PORT}/connect`,
-	CONNECT_API_KEY: "connect-test-key",
-	SAAS_OPERATOR_TOKEN: "operator-test-token-operator-test-token",
-});
+import { STUB_PORT } from "./beaconEnv.ts";
 import "../../src/saas/register.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "@jest/globals";
 import express from "express";
 import jwt from "jsonwebtoken";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
+import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { createApp } from "../../src/app.ts";
 import { initializeControllers } from "../../src/config/controllers.ts";
@@ -25,7 +17,8 @@ import { JobScheduler } from "../../src/worker/worker.job-scheduler.ts";
 import { UserModel } from "../../src/domain/users/user.model.ts";
 import { CustomersRepository } from "../../src/saas/customers/customer.repository.ts";
 import { SiteModel } from "../../src/saas/beacon/site.model.ts";
-import { runAsSystem } from "../../src/saas/tenantContext.ts";
+import { runAsSystem, runAsTeam } from "../../src/saas/tenantContext.ts";
+import { NotificationModel } from "../../src/domain/notifications/notification.model.ts";
 import { createMockLogger } from "../helpers/createMockLogger.ts";
 
 const JWT_SECRET = "beacon-dashboard-test-secret";
@@ -35,6 +28,7 @@ const OPERATOR = `Bearer ${process.env.SAAS_OPERATOR_TOKEN}`;
 const calls: string[] = [];
 let connectStatus = "pending";
 let stub: Server;
+let mongod: MongoMemoryServer;
 let server: Server;
 let base: string;
 const tokens: Record<string, string> = {};
@@ -56,14 +50,17 @@ beforeAll(async () => {
 		calls.push(`${req.method} ${req.originalUrl.replace("/beacon", "")}`);
 		res.json({ daily: [{ day: "2026-12-14", requests: { search: 3, ai: 2 } }], crawlers: [] });
 	});
-	fake.post("/connect/v1/sessions", (_req, res) => res.status(201).json({ id: `s${calls.length}`, url: "https://connect.test/s/1", status: "needs_domain" }));
+	fake.post("/connect/v1/sessions", (_req, res) =>
+		res.status(201).json({ id: `s${calls.length}`, url: "https://connect.test/s/1", status: "needs_domain" })
+	);
 	fake.get("/connect/v1/sessions/:id", (req, res) => {
 		calls.push(`connect GET ${req.params.id}`);
 		res.json({ id: req.params.id, domain: "new.test", status: connectStatus });
 	});
+	fake.post("/zitadel/v2/organizations/_search", (req, res) => res.json({ result: [{ name: `Org ${req.body.queries[0].idQuery.id}` }] }));
 	stub = fake.listen(STUB_PORT);
 
-	const mongod = await MongoMemoryServer.create();
+	mongod = await MongoMemoryServer.create();
 	Object.assign(process.env, {
 		DB_CONNECTION_STRING: mongod.getUri(),
 		JWT_SECRET,
@@ -76,9 +73,23 @@ beforeAll(async () => {
 	const settingsService = new SettingsService(env);
 	await runAsSystem(async () => {
 		const shared = await buildShared({ logger, envSettings: settingsService.getSettings(), settingsService, encryptionKeys: [] });
-		const scheduler = new JobScheduler(shared.jobsRepository, shared.queueWorkersRepository, shared.monitorsRepository, "all", logger, shared.workerId, false);
+		const scheduler = new JobScheduler(
+			shared.jobsRepository,
+			shared.queueWorkersRepository,
+			shared.monitorsRepository,
+			"all",
+			logger,
+			shared.workerId,
+			false
+		);
 		const services = buildApi(shared, scheduler);
-		const app = createApp({ apiServices: services, controllers: initializeControllers(services), envSettings: settingsService.getSettings(), frontendPath: "/nonexistent", openApiSpec: {} });
+		const app = createApp({
+			apiServices: services,
+			controllers: initializeControllers(services),
+			envSettings: settingsService.getSettings(),
+			frontendPath: "/nonexistent",
+			openApiSpec: {},
+		});
 		server = app.listen(0);
 		base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -86,8 +97,18 @@ beforeAll(async () => {
 		for (const name of ["a", "b", "agency", "other-agency"]) {
 			const customer = await customers.findOrCreate(name);
 			teams[name] = customer.teamId;
-			const user = await UserModel.create({ firstName: "F", lastName: "L", email: `${name}@x.test`, password: "x", role: ["admin"], teamId: customer.teamId, isVerified: true });
-			tokens[name] = jwt.sign({ id: String(user._id), email: `${name}@x.test`, teamId: customer.teamId, role: ["admin"] }, JWT_SECRET, { expiresIn: "1h" });
+			const user = await UserModel.create({
+				firstName: "F",
+				lastName: "L",
+				email: `${name}@x.test`,
+				password: "x",
+				role: ["admin"],
+				teamId: customer.teamId,
+				isVerified: true,
+			});
+			tokens[name] = jwt.sign({ id: String(user._id), email: `${name}@x.test`, teamId: customer.teamId, role: ["admin"] }, JWT_SECRET, {
+				expiresIn: "1h",
+			});
 		}
 		await customers.setEnabledFeatures("agency", ["agency"]);
 		await customers.setEnabledFeatures("other-agency", ["agency"]);
@@ -97,9 +118,13 @@ beforeAll(async () => {
 	expect((await api(OPERATOR, "POST", "/operator/sites", { externalId: "b", hostname: "b.test" })).status).toBe(200);
 });
 
-afterAll(() => {
-	server?.close();
-	stub?.close();
+afterAll(async () => {
+	for (const s of [server, stub]) {
+		s?.closeAllConnections();
+		s?.close();
+	}
+	await mongoose.disconnect();
+	await mongod?.stop();
 });
 
 beforeEach(() => {
@@ -116,7 +141,12 @@ describe("a customer's websites", () => {
 		expect((await api(tokens.a, "GET", "/sites/a.test/crawlers?days=7")).status).toBe(200);
 		expect(calls).toEqual(["GET /sites/a.test/crawlers?days=7"]);
 		calls.length = 0;
-		for (const [method, path] of [["GET", "/sites/b.test/crawlers"], ["POST", "/sites/b.test/purge"], ["PATCH", "/sites/b.test"], ["DELETE", "/sites/b.test"]]) {
+		for (const [method, path] of [
+			["GET", "/sites/b.test/crawlers"],
+			["POST", "/sites/b.test/purge"],
+			["PATCH", "/sites/b.test"],
+			["DELETE", "/sites/b.test"],
+		]) {
 			expect((await api(tokens.a, method, path, method === "PATCH" ? { credit: true } : undefined)).status).toBe(404);
 		}
 		expect(calls).toEqual([]);
@@ -157,6 +187,38 @@ describe("agencies", () => {
 	});
 });
 
+describe("an agency user working in a client's team", () => {
+	const userOf = (name: string) => (jwt.decode(tokens[name]) as { id: string }).id;
+
+	it("creates a monitor there under their own id, once switched into a linked client", async () => {
+		const switched = (await api(tokens.agency, "POST", "/me/team", { teamId: teams.a })).body?.data?.token as string;
+		const res = await fetch(`${base}/api/v1/monitors`, {
+			method: "POST",
+			headers: { authorization: `Bearer ${switched}`, "content-type": "application/json" },
+			body: JSON.stringify({ name: "agency-made", type: "http", url: "https://a.test", interval: 60_000 }),
+		});
+		expect(res.status).toBe(200);
+	});
+
+	it("names only themselves: another user's id stays refused, in the client's team and outside it", async () => {
+		const save = (teamId: string, actorId: string, userId: string) =>
+			runAsTeam(
+				teamId,
+				() => NotificationModel.create({ userId, type: "webhook", notificationName: "n", address: "https://a.test/hook" } as never),
+				actorId
+			);
+		await expect(save(teams.a, userOf("agency"), userOf("agency"))).resolves.toBeTruthy();
+		await expect(save(teams.a, userOf("agency"), userOf("b"))).rejects.toThrow("Unknown User id");
+		await expect(save(teams.a, userOf("agency"), userOf("other-agency"))).rejects.toThrow("Unknown User id");
+		// without a session in the client's team (no actor), the agency's id is just another team's id
+		await expect(
+			runAsTeam(teams.a, () =>
+				NotificationModel.create({ userId: userOf("agency"), type: "webhook", notificationName: "n", address: "https://a.test/hook" } as never)
+			)
+		).rejects.toThrow("Unknown User id");
+	});
+});
+
 describe("adding a website", () => {
 	it("acts on what connect says, not on what the event says", async () => {
 		const { body } = await api(tokens.a, "POST", "/sites");
@@ -164,12 +226,24 @@ describe("adding a website", () => {
 		const sessionId = site?.connectSessionId as string;
 
 		// unknown session: nothing happens
-		expect((await fetch(`${base}/api/v1/saas/connect/webhook`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "domain.live", session: { id: "forged" } }) })).status).toBe(200);
+		expect(
+			(
+				await fetch(`${base}/api/v1/saas/connect/webhook`, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ type: "domain.live", session: { id: "forged" } }),
+				})
+			).status
+		).toBe(200);
 		expect(calls).toEqual([]);
 
 		// a "live" event while connect says stalled: the site is stalled and nothing is added to Beacon
 		connectStatus = "stalled";
-		await fetch(`${base}/api/v1/saas/connect/webhook`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "domain.live", session: { id: sessionId } }) });
+		await fetch(`${base}/api/v1/saas/connect/webhook`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ type: "domain.live", session: { id: sessionId } }),
+		});
 		expect(calls).toEqual([`connect GET ${sessionId}`]);
 		expect((await runAsSystem(() => SiteModel.findById(site?._id)))?.state).toBe("stalled");
 	});
