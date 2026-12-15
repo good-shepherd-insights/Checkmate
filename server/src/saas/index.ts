@@ -40,6 +40,9 @@ export const saas = {
 	mount: (app: Application, services: ApiServices, lookup: AuthMiddlewareLookup) => {
 		if (!saasConfig.enabled) return;
 		assertSaasPluginsApplied();
+		// Hosted behind a tunnel or reverse proxy on this host or its private network: take the visitor's address from it,
+		// or every visitor shares the proxy's address and its per-address limits
+		app.set("trust proxy", "loopback, uniquelocal");
 		const findPageTeam = (url: string) =>
 			services.statusPagesRepository.findByUrl(url).then(
 				(page) => String(page.teamId),

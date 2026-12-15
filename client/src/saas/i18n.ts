@@ -9,7 +9,6 @@ i18n.addResourceBundle(
 			signIn: {
 				button: "Sign in with Beacon",
 				or: "or use your email",
-				signingIn: "Signing you in…",
 				error: {
 					title: "Beacon sign-in didn't work",
 					401: "Beacon couldn't confirm your sign-in. Try again.",

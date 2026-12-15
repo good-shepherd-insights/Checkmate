@@ -54,7 +54,7 @@ class OidcController implements IOidcController {
 		try {
 			const token = await this.oidcService.finish(query, typeof pending === "string" ? pending : undefined, req.ip);
 			// fragment, so the token never reaches a server log or a Referer header
-			res.redirect(`${clientHost}/oidc/callback#token=${encodeURIComponent(token)}`);
+			res.redirect(`${clientHost}/login#token=${encodeURIComponent(token)}`);
 		} catch (error: unknown) {
 			if (!(error instanceof AppError)) throw error;
 			this.logger.warn({ err: error, status: error.status }, "Sign-in with the provider failed");
