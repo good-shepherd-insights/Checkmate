@@ -213,3 +213,29 @@ export const useNotifications = () => useGet<Notification[]>("/notifications/tea
 
 export type Member = { userId: string; name: string; email: string; admin: boolean };
 export const useMembers = () => useGet<Member[]>("/saas/team/members");
+
+// An agency's clients, each with its live websites' state over the last 30 days (server/src/saas/beacon/agency.ts)
+export type ClientRow = {
+	teamId: string;
+	name: string | null;
+	websites: {
+		hostname: string | null;
+		status: string | null;
+		uptime: number | null;
+		crawlerVisits: number | null;
+	}[];
+};
+export const useClients = () => useGet<ClientRow[]>("/saas/agency/clients");
+
+// The changes made to one website, newest first, from the team's audit log (admins only)
+export type AuditLog = {
+	id: string;
+	action: string;
+	status?: number;
+	createdAt: string;
+};
+const HISTORY_ROWS = 25;
+export const useSiteHistory = (hostname: string) =>
+	useGet<{ logs: AuditLog[]; count: number }>(
+		`/saas/audit-logs?rowsPerPage=${HISTORY_ROWS}&path=${encodeURIComponent(`/api/v1/saas/sites/${hostname}`)}`
+	);

@@ -1,0 +1,184 @@
+import { useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import { LAYOUT } from "@/Utils/Theme/constants";
+import { formatNumber, formatPercentage, PLACEHOLDER } from "@/Utils/FormatUtils";
+import { TextField } from "@/Components/inputs";
+import { useIsAdmin } from "@/Hooks/useIsAdmin";
+import { useClients, useSwitchTeam, type ClientRow } from "@/saas/beacon/api";
+import {
+	Card,
+	Chip,
+	DataTable,
+	Grid,
+	Kpi,
+	Note,
+	PageHead,
+	Segmented,
+	type Tone,
+} from "@/saas/beacon/ui";
+
+type Website = ClientRow["websites"][number];
+type Line = { client: ClientRow; site: Website | null };
+const TONE: Record<string, Tone> = { up: "up", down: "down" };
+
+// An agency's home: every client's websites, their uptime and crawler visits, and the way into each client's dashboard
+export const Clients = () => {
+	const { t } = useTranslation();
+	const isAdmin = useIsAdmin();
+	const switchTeam = useSwitchTeam();
+	const { data: clients } = useClients();
+	const [query, setQuery] = useState("");
+	const [attention, setAttention] = useState(false);
+
+	// One line per website; a client with none still gets one, so it can be opened
+	const lines: Line[] = (clients ?? []).flatMap((client): Line[] =>
+		client.websites.length
+			? client.websites.map((site) => ({ client, site }))
+			: [{ client, site: null }]
+	);
+	const down = lines.filter((l) => l.site?.status === "down");
+	const q = query.trim().toLowerCase();
+	const shown = (attention ? down : lines).filter(
+		(l) =>
+			!q || `${l.client.name ?? ""} ${l.site?.hostname ?? ""}`.toLowerCase().includes(q)
+	);
+	const websites = lines.filter((l) => l.site).length;
+	const visits = lines.reduce((sum, l) => sum + (l.site?.crawlerVisits ?? 0), 0);
+
+	return (
+		<>
+			<PageHead
+				title={t("saas.beacon.clients.title")}
+				sub={t("saas.beacon.clients.lead")}
+				actions={
+					isAdmin && (
+						<Button
+							variant="contained"
+							component={RouterLink}
+							to="/beacon/clients/add"
+						>
+							{t("saas.beacon.clients.add")}
+						</Button>
+					)
+				}
+			/>
+			<Grid>
+				<Kpi
+					label={t("saas.beacon.clients.clients")}
+					value={clients ? formatNumber(clients.length) : PLACEHOLDER}
+				/>
+				<Kpi
+					label={t("saas.beacon.clients.websites")}
+					value={clients ? formatNumber(websites) : PLACEHOLDER}
+				/>
+				<Kpi
+					label={t("saas.beacon.clients.downNow")}
+					value={clients ? formatNumber(down.length) : PLACEHOLDER}
+				/>
+				<Kpi
+					label={t("saas.beacon.clients.visits")}
+					value={clients ? formatNumber(visits) : PLACEHOLDER}
+				/>
+			</Grid>
+			<Card scroll>
+				<Stack
+					direction={{ xs: "column", md: "row" }}
+					justifyContent="space-between"
+					alignItems={{ md: "center" }}
+					gap={LAYOUT.XS}
+				>
+					<Box
+						flex={1}
+						maxWidth={{ md: "50%" }}
+					>
+						<TextField
+							type="search"
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+							placeholder={t("saas.beacon.clients.search")}
+							slotProps={{ htmlInput: { "aria-label": t("saas.beacon.clients.search") } }}
+						/>
+					</Box>
+					<Segmented
+						label={t("saas.beacon.clients.filter")}
+						options={[
+							{
+								value: false,
+								label: t("saas.beacon.clients.all", { count: lines.length }),
+							},
+							{
+								value: true,
+								label: t("saas.beacon.clients.attention", { count: down.length }),
+							},
+						]}
+						value={attention}
+						onChange={setAttention}
+					/>
+				</Stack>
+				{clients && !clients.length && <Note>{t("saas.beacon.clients.none")}</Note>}
+				<DataTable
+					rows={shown}
+					rowKey={(l) => `${l.client.teamId} ${l.site?.hostname ?? ""}`}
+					columns={[
+						{ label: t("saas.beacon.clients.client"), cell: (l) => l.client.name },
+						{
+							label: t("saas.beacon.clients.website"),
+							cell: (l) => l.site?.hostname ?? t("saas.beacon.clients.noWebsite"),
+						},
+						{
+							label: t("saas.beacon.clients.status"),
+							cell: (l) =>
+								l.site && (
+									<Chip tone={TONE[l.site.status ?? ""] ?? "quiet"}>
+										{l.site.status
+											? t(`saas.beacon.status.${l.site.status}Word`, {
+													defaultValue: t("saas.beacon.clients.waiting"),
+												})
+											: t("saas.beacon.clients.noMonitor")}
+									</Chip>
+								),
+						},
+						{
+							label: t("saas.beacon.clients.uptime"),
+							cell: (l) =>
+								l.site?.uptime == null ? PLACEHOLDER : formatPercentage(l.site.uptime),
+							align: "right",
+							phone: false,
+						},
+						{
+							label: t("saas.beacon.clients.visitsCol"),
+							cell: (l) =>
+								l.site?.crawlerVisits == null
+									? PLACEHOLDER
+									: formatNumber(l.site.crawlerVisits),
+							align: "right",
+							phone: false,
+						},
+						{
+							label: t("saas.beacon.clients.open"),
+							cell: (l) => (
+								<Button
+									variant="outlined"
+									size="small"
+									onClick={() =>
+										switchTeam(
+											l.client.teamId,
+											l.site?.hostname ? `/beacon/${l.site.hostname}` : "/beacon"
+										)
+									}
+								>
+									{t("saas.beacon.clients.open")}
+								</Button>
+							),
+							align: "right",
+						},
+					]}
+				/>
+			</Card>
+		</>
+	);
+};

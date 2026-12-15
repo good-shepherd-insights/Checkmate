@@ -12,9 +12,9 @@ class AuditLogController implements IAuditLogController {
 
 	// A team admin reads their own team's log; the superadmin (platform operator) reads every team's
 	getAuditLogs: Handler = async (req, res) => {
-		const { page, rowsPerPage } = getAuditLogsQueryValidation.parse(req.query);
+		const { page, rowsPerPage, path } = getAuditLogsQueryValidation.parse(req.query);
 		const allTeams = req.user?.role.includes("superadmin") ?? false;
-		const data = await this.auditLogService.getPage(page, rowsPerPage, allTeams);
+		const data = await this.auditLogService.getPage(page, rowsPerPage, allTeams, path);
 		res.json({ success: true, msg: "Audit log retrieved successfully", data });
 	};
 }

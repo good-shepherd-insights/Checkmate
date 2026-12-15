@@ -7,7 +7,7 @@ const SERVICE_NAME = "AuditLogService";
 
 export interface IAuditLogService {
 	record(entry: NewAuditLog): Promise<void>;
-	getPage(page: number, rowsPerPage: number, allTeams: boolean): Promise<AuditLogsPage>;
+	getPage(page: number, rowsPerPage: number, allTeams: boolean, path?: string): Promise<AuditLogsPage>;
 }
 
 export class AuditLogService implements IAuditLogService {
@@ -31,8 +31,8 @@ export class AuditLogService implements IAuditLogService {
 	};
 
 	// allTeams is for the platform operator
-	getPage = async (page: number, rowsPerPage: number, allTeams: boolean): Promise<AuditLogsPage> => {
-		const read = () => this.auditLogsRepository.findPage(page, rowsPerPage);
+	getPage = async (page: number, rowsPerPage: number, allTeams: boolean, path?: string): Promise<AuditLogsPage> => {
+		const read = () => this.auditLogsRepository.findPage(page, rowsPerPage, path);
 		return allTeams ? runAsSystem(read) : read();
 	};
 }

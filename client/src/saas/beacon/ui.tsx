@@ -260,6 +260,43 @@ export const RANGES = [
 ] as const;
 export type Range = (typeof RANGES)[number];
 
+// A row of buttons of which one is on: the date range, a list's filter
+export const Segmented = <T,>({
+	label,
+	options,
+	value,
+	onChange,
+}: {
+	label: string;
+	options: { value: T; label: string }[];
+	value: T;
+	onChange: (value: T) => void;
+}) => (
+	<Box
+		display="grid"
+		gridTemplateColumns={{
+			xs: `repeat(${options.length}, 1fr)`,
+			md: `repeat(${options.length}, auto)`,
+		}}
+		gap={LAYOUT.XS}
+		role="group"
+		aria-label={label}
+		width={{ xs: "100%", md: "auto" }}
+	>
+		{options.map((o) => (
+			<Button
+				key={o.label}
+				variant="outlined"
+				aria-pressed={o.value === value}
+				onClick={() => onChange(o.value)}
+				sx={{ whiteSpace: "nowrap" }}
+			>
+				{o.label}
+			</Button>
+		))}
+	</Box>
+);
+
 export const RangePicker = ({
 	value,
 	onChange,
@@ -269,25 +306,15 @@ export const RangePicker = ({
 }) => {
 	const { t } = useTranslation();
 	return (
-		<Box
-			display="grid"
-			gridTemplateColumns="repeat(3, 1fr)"
-			gap={LAYOUT.XS}
-			role="group"
-			aria-label={t("saas.beacon.range.label")}
-			width={{ xs: "100%", md: "auto" }}
-		>
-			{RANGES.map((r) => (
-				<Button
-					key={r.days}
-					variant="outlined"
-					aria-pressed={r === value}
-					onClick={() => onChange(r)}
-				>
-					{t(`saas.beacon.range.${r.key}`)}
-				</Button>
-			))}
-		</Box>
+		<Segmented
+			label={t("saas.beacon.range.label")}
+			options={RANGES.map((r) => ({
+				value: r as Range,
+				label: t(`saas.beacon.range.${r.key}`),
+			}))}
+			value={value}
+			onChange={onChange}
+		/>
 	);
 };
 
@@ -687,3 +714,28 @@ export const ThresholdBar = ({
 		</Box>
 	);
 };
+
+// A single card in the middle of the page, for a page that is one form or one message: Welcome, Add client, Remove
+export const Narrow = ({
+	title,
+	children,
+}: {
+	title: ReactNode;
+	children: ReactNode;
+}) => (
+	<Box
+		width="100%"
+		maxWidth={{ md: "50%" }}
+		mx="auto"
+	>
+		<Card>
+			<Typography
+				variant="h1"
+				component="h1"
+			>
+				{title}
+			</Typography>
+			{children}
+		</Card>
+	</Box>
+);

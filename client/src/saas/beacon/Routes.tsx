@@ -6,14 +6,20 @@ import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
 import { Shell } from "@/saas/beacon/Shell";
+import { AddClient } from "@/saas/beacon/pages/AddClient";
 import { AddWebsite } from "@/saas/beacon/pages/AddWebsite";
+import { Clients } from "@/saas/beacon/pages/Clients";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
 import { More } from "@/saas/beacon/pages/More";
 import { Overview } from "@/saas/beacon/pages/Overview";
 import { PageSpeed } from "@/saas/beacon/pages/PageSpeed";
 import { Pages } from "@/saas/beacon/pages/Pages";
+import { RefreshRules } from "@/saas/beacon/pages/RefreshRules";
+import { RemoveWebsite } from "@/saas/beacon/pages/RemoveWebsite";
 import { Settings } from "@/saas/beacon/pages/Settings";
+import { SiteTools } from "@/saas/beacon/pages/SiteTools";
+import { Team } from "@/saas/beacon/pages/Team";
 import { Uptime } from "@/saas/beacon/pages/Uptime";
 import { Websites } from "@/saas/beacon/pages/Websites";
 import { Welcome } from "@/saas/beacon/pages/Welcome";
@@ -47,6 +53,21 @@ const Home = () => {
 		<Welcome />
 	);
 };
+
+// An agency's pages; anyone else is sent home. The server refuses them their data regardless.
+const AgencyOnly = ({ children }: { children: ReactNode }) => {
+	const me = useMe().data;
+	if (!me) return null;
+	return me.agency ? (
+		children
+	) : (
+		<Navigate
+			to="/beacon"
+			replace
+		/>
+	);
+};
+const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
 
 /**
  * Hosted mode's routes, around Checkmate's own. /beacon is the Beacon dashboard. A customer has no use for
@@ -88,6 +109,18 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							path="add"
 							element={<AddWebsite />}
 						/>
+						<Route
+							path="clients"
+							element={agency(<Clients />)}
+						/>
+						<Route
+							path="clients/add"
+							element={agency(<AddClient />)}
+						/>
+						<Route
+							path="team"
+							element={agency(<Team />)}
+						/>
 						<Route path=":hostname">
 							<Route
 								index
@@ -120,6 +153,18 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							<Route
 								path="more"
 								element={<More />}
+							/>
+							<Route
+								path="tools"
+								element={agency(<SiteTools />)}
+							/>
+							<Route
+								path="tools/rules"
+								element={agency(<RefreshRules />)}
+							/>
+							<Route
+								path="tools/remove"
+								element={agency(<RemoveWebsite />)}
 							/>
 						</Route>
 					</Route>

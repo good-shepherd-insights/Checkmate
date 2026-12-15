@@ -25,6 +25,7 @@ export const navFor = (hostname: string | undefined, agencyHome: boolean): NavIt
 		return [
 			{ to: "/beacon/clients", label: "clients", icon: Building2 },
 			{ to: "/beacon/team", label: "team", icon: Users },
+			{ to: "/dashboard", label: "monitoring", icon: Activity },
 		];
 	if (!hostname) return [];
 	const site = `/beacon/${hostname}`;

@@ -20,14 +20,15 @@ class MongoAuditLogsRepository implements IAuditLogsRepository {
 		await AuditLogModel.create(entry);
 	};
 
-	findPage = async (page: number, rowsPerPage: number) => {
+	findPage = async (page: number, rowsPerPage: number, path?: string) => {
+		const filter = path ? { path: { $regex: `^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)` } } : {};
 		const [docs, count] = await Promise.all([
-			AuditLogModel.find({})
+			AuditLogModel.find(filter)
 				.sort({ createdAt: -1 })
 				.skip(page * rowsPerPage)
 				.limit(rowsPerPage)
 				.lean<AuditLogDocument[]>(),
-			AuditLogModel.countDocuments({}),
+			AuditLogModel.countDocuments(filter),
 		]);
 		return { logs: docs.map(this.toEntity), count };
 	};

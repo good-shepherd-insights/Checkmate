@@ -87,7 +87,8 @@ export const saas = {
 		const team = Router();
 		team.get("/features", auth.jwt, createFeaturesHandler(customers));
 		app.use("/api/v1/saas", team);
-		app.use("/api/v1/saas", buildRouter(auditLogRoutes, new AuditLogController(auditLogService), auth));
+		// mounted at its table's prefix, as config/routes.ts does: buildRouter adds only the route paths
+		app.use(`/api/v1/saas${auditLogRoutes.prefix}`, buildRouter(auditLogRoutes, new AuditLogController(auditLogService), auth));
 		if (saasConfig.operatorToken) app.use("/api/v1/saas/operator", createOperatorRouter(customers, saasConfig.operatorToken));
 		mountBeacon(app, saasConfig, services, auth, customers, saasConfig.operatorToken ? requireOperatorToken(saasConfig.operatorToken) : null);
 	},

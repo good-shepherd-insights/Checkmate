@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import { formatNumber } from "@/Utils/FormatUtils";
 import { formatMs } from "@/Utils/TimeUtils";
 import { useFormatDate } from "@/Hooks/useFormatDate";
-import { usePost } from "@/Hooks/UseApi";
+import { useCacheActions } from "@/saas/beacon/cache";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useSiteData, type Renders } from "@/saas/beacon/api";
 import { usePageColumns, type PageRow } from "@/saas/beacon/columns";
@@ -18,23 +17,15 @@ export const Pages = () => {
 	const isAdmin = useIsAdmin();
 	const { hostname = "" } = useParams();
 	const { data: renders, refetch } = useSiteData<Renders>(hostname, "/renders");
-	const { post } = usePost();
-	const [busy, setBusy] = useState<string | null>(null);
-	const base = `/saas/sites/${encodeURIComponent(hostname)}`;
-	const act = async (key: string, path: string, body: object = {}) => {
-		setBusy(key);
-		await post(path, body);
-		setBusy(null);
-		refetch();
-	};
+	const cache = useCacheActions(hostname, refetch);
 	const refresh: Column<PageRow> = {
 		label: t("saas.beacon.pages.refresh"),
 		cell: (p) => (
 			<Button
 				variant="outlined"
 				size="small"
-				disabled={busy !== null}
-				onClick={() => act(p.path, `${base}/recache`, { paths: [p.path] })}
+				disabled={cache.busy}
+				onClick={() => cache.refresh([p.path])}
 			>
 				{t("saas.beacon.pages.refresh")}
 			</Button>
@@ -57,26 +48,7 @@ export const Pages = () => {
 			<PageHead
 				title={t("saas.beacon.pages.title")}
 				sub={t("saas.beacon.pages.lead")}
-				actions={
-					isAdmin && (
-						<>
-							<Button
-								variant="outlined"
-								disabled={busy !== null}
-								onClick={() => act("purge", `${base}/purge`)}
-							>
-								{t("saas.beacon.pages.clearCache")}
-							</Button>
-							<Button
-								variant="contained"
-								disabled={busy !== null}
-								onClick={() => act("all", `${base}/recache`)}
-							>
-								{t("saas.beacon.pages.refreshAll")}
-							</Button>
-						</>
-					)
-				}
+				actions={isAdmin && cache.buttons}
 			/>
 			<Card
 				scroll
