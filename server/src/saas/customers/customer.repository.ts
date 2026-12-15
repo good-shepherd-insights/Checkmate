@@ -1,14 +1,15 @@
 import { CustomerModel, type CustomerDocument } from "@/saas/customers/customer.model.js";
-import type { PaidMonitorType } from "@/saas/customers/paidMonitorTypes.js";
+import type { CustomerFeature } from "@/saas/customers/paidMonitorTypes.js";
 import { TeamModel } from "@/domain/teams/team.model.js";
 import { toStringId } from "@/utils/mongoMappers.js";
 
-export type Customer = { externalId: string; teamId: string; enabledFeatures: PaidMonitorType[] };
+export type Customer = { externalId: string; teamId: string; enabledFeatures: CustomerFeature[]; agencyExternalId: string | null };
 
 const toCustomer = (doc: CustomerDocument): Customer => ({
 	externalId: doc.externalId,
 	teamId: toStringId(doc.teamId),
 	enabledFeatures: doc.enabledFeatures,
+	agencyExternalId: doc.agencyExternalId ?? null,
 });
 
 // The team's email is unique upstream: a reserved address per customer makes it the atomic key for the upsert
@@ -30,12 +31,27 @@ export class CustomersRepository {
 	};
 
 	// null: the team is no customer's (the operator's own), so nothing is restricted
-	findEnabledFeatures = async (teamId: string): Promise<PaidMonitorType[] | null> => {
+	findByTeam = async (teamId: string): Promise<Customer | null> => {
+		const customer = await CustomerModel.findOne({ teamId }).lean<CustomerDocument>();
+		return customer ? toCustomer(customer) : null;
+	};
+
+	// The customers an agency manages
+	findClients = async (agencyExternalId: string): Promise<Customer[]> =>
+		(await CustomerModel.find({ agencyExternalId }).lean<CustomerDocument[]>()).map(toCustomer);
+
+	setAgency = async (externalId: string, agencyExternalId: string): Promise<Customer> => {
+		await this.findOrCreate(externalId);
+		const customer = await CustomerModel.findOneAndUpdate({ externalId }, { $set: { agencyExternalId } }, { new: true }).lean<CustomerDocument>();
+		return toCustomer(customer as CustomerDocument);
+	};
+
+	findEnabledFeatures = async (teamId: string): Promise<CustomerFeature[] | null> => {
 		const customer = await CustomerModel.findOne({ teamId }, { enabledFeatures: 1 }).lean<CustomerDocument>();
 		return customer ? customer.enabledFeatures : null;
 	};
 
-	setEnabledFeatures = async (externalId: string, enabledFeatures: PaidMonitorType[]): Promise<Customer> => {
+	setEnabledFeatures = async (externalId: string, enabledFeatures: CustomerFeature[]): Promise<Customer> => {
 		await this.findOrCreate(externalId); // billing may switch features on before the customer's first sign-in
 		const customer = await CustomerModel.findOneAndUpdate({ externalId }, { $set: { enabledFeatures } }, { new: true }).lean<CustomerDocument>();
 		return toCustomer(customer as CustomerDocument);

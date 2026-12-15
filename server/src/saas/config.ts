@@ -17,6 +17,15 @@ const saasEnvSchema = z
 		OIDC_ROLE_CLAIM: z.string().optional(), // ID token claim holding roles; absent = everyone is a user
 		OIDC_ADMIN_ROLE: z.string().default("admin"),
 		OIDC_SCOPES: z.string().default("openid email profile"), // some providers add the customer or roles only when asked for by scope
+		// The Beacon dashboard: Beacon's API, connect (domain setup) and Zitadel's API for agencies. Each part is off without its settings.
+		BEACON_API_URL: z.url("BEACON_API_URL must be a valid URL").optional(),
+		BEACON_API_TOKEN: z.string().optional(),
+		CONNECT_API_URL: z.url("CONNECT_API_URL must be a valid URL").default("https://connect.marylandinsights.com"),
+		CONNECT_API_KEY: z.string().optional(),
+		CLOUDFLARE_DNS_TOKEN: z.string().optional(), // reads a connected zone's records, to find the site's origin
+		ZITADEL_API_URL: z.url("ZITADEL_API_URL must be a valid URL").optional(),
+		ZITADEL_API_TOKEN: z.string().optional(),
+		ZITADEL_PROJECT_ID: z.string().optional(),
 	})
 	.refine((env) => !env.OIDC_ISSUER || (env.OIDC_CLIENT_ID && env.OIDC_REDIRECT_URI && env.OIDC_TENANT_CLAIM), {
 		message: "OIDC_ISSUER needs OIDC_CLIENT_ID, OIDC_REDIRECT_URI and OIDC_TENANT_CLAIM",
@@ -34,7 +43,14 @@ export type OidcConfig = {
 	scopes: string;
 };
 
-export type SaasConfig = {
+export type BeaconConfig = {
+	beacon: { url: string; token: string } | null;
+	connect: { url: string; apiKey: string } | null;
+	cloudflareDnsToken: string | null;
+	zitadel: { url: string; token: string; projectId: string } | null;
+};
+
+export type SaasConfig = BeaconConfig & {
 	enabled: boolean;
 	teamApiLimitPerMinute: number;
 	operatorToken: string | null;
@@ -46,6 +62,13 @@ export const parseSaasConfig = (env: Record<string, string | undefined>): SaasCo
 	return {
 		enabled: parsed.SAAS_ENABLED,
 		teamApiLimitPerMinute: parsed.TEAM_API_LIMIT_PER_MINUTE,
+		beacon: parsed.BEACON_API_URL && parsed.BEACON_API_TOKEN ? { url: parsed.BEACON_API_URL, token: parsed.BEACON_API_TOKEN } : null,
+		connect: parsed.CONNECT_API_KEY ? { url: parsed.CONNECT_API_URL, apiKey: parsed.CONNECT_API_KEY } : null,
+		cloudflareDnsToken: parsed.CLOUDFLARE_DNS_TOKEN ?? null,
+		zitadel:
+			parsed.ZITADEL_API_URL && parsed.ZITADEL_API_TOKEN && parsed.ZITADEL_PROJECT_ID
+				? { url: parsed.ZITADEL_API_URL, token: parsed.ZITADEL_API_TOKEN, projectId: parsed.ZITADEL_PROJECT_ID }
+				: null,
 		operatorToken: parsed.SAAS_OPERATOR_TOKEN ?? null,
 		oidc:
 			parsed.OIDC_ISSUER && parsed.OIDC_CLIENT_ID && parsed.OIDC_REDIRECT_URI && parsed.OIDC_TENANT_CLAIM

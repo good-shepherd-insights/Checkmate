@@ -60,7 +60,7 @@ export const afterAuthAsTeam =
 			const teamId = req.user?.teamId;
 			if (!teamId)
 				return next(new AppError(middlewareErrors.unauthenticated, { message: "No team on the authenticated user", service: SERVICE_NAME }));
-			return runAsTeam(String(teamId), () => runChain([operatorOnly, teamApiLimiter, ...then], req, res, next));
+			return runAsTeam(String(teamId), () => runChain([operatorOnly, teamApiLimiter, ...then], req, res, next), req.user?.id);
 		});
 
 // A status page runs as its own team, published or not, so it can only ever show that team's monitors.

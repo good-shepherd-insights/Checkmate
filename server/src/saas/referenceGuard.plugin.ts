@@ -28,8 +28,11 @@ const toIds = (value: unknown): string[] => {
 
 // Every id must name a document the current team can see. An id of another team's document and an id that exists
 // nowhere get the same answer, so a refusal never tells one team that another's document exists.
+// The signed-in user may name themselves: an agency's user works in its clients' teams under their own id
 const assertVisible = async (ref: string, ids: string[]) => {
-	const unique = [...new Set(ids)];
+	const ctx = currentTenant();
+	const actorId = ctx && "actorId" in ctx ? ctx.actorId : undefined;
+	const unique = [...new Set(ids)].filter((id) => !(ref === "User" && id === actorId));
 	if (unique.length === 0) return;
 	const found = await mongoose.model(ref).countDocuments({ _id: { $in: unique } });
 	if (found !== unique.length) throw new AppError(middlewareErrors.invalidRequest, { message: `Unknown ${ref} id`, service: SERVICE_NAME });

@@ -1,0 +1,69 @@
+import { Router, type Application, type RequestHandler } from "express";
+import { z } from "zod";
+import type { ApiServices } from "@/config/services.api.js";
+import type { AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
+import type { SaasConfig } from "@/saas/config.js";
+import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
+import { createAgency } from "@/saas/beacon/agency.js";
+import { createBeaconClient } from "@/saas/beacon/beacon.client.js";
+import { createSetup } from "@/saas/beacon/setup.js";
+import { SiteModel } from "@/saas/beacon/site.model.js";
+import { createSitesRouter } from "@/saas/beacon/sites.js";
+import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
+import { runAsSystem } from "@/saas/tenantContext.js";
+
+const webhookBody = z.object({ session: z.object({ id: z.string().min(1).max(64) }) });
+const linkSiteBody = z.object({ externalId: z.string().min(1).max(200), hostname: z.string().min(1).max(253), monitorId: z.string().optional() });
+const linkAgencyBody = z.object({ agencyExternalId: z.string().min(1).max(200) });
+
+/**
+ * The Beacon dashboard's server side: the customer's websites (Beacon), adding one (connect), and agencies (Zitadel).
+ * Mounted under /api/v1/saas by the hosted mode.
+ */
+export const mountBeacon = (
+	app: Application,
+	config: SaasConfig,
+	services: ApiServices,
+	auth: AuthMiddlewareLookup,
+	customers: CustomersRepository,
+	operatorOnly: RequestHandler | null
+) => {
+	const beacon = createBeaconClient(config.beacon);
+	const zitadel = createZitadelClient(config.zitadel);
+	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon/add`);
+	const agency = createAgency(customers, zitadel, beacon, services);
+
+	// connect's events: no sign-in, because only the session id is used and the rest is read back from connect
+	app.post("/api/v1/saas/connect/webhook", async (req, res) => {
+		const { session } = webhookBody.parse(req.body);
+		const done = await setup.onEvent(session.id);
+		res.status(done ? 200 : 409).json({ success: done, msg: done ? "OK" : "Already in progress" });
+	});
+
+	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, setup, agency, services));
+	app.use("/api/v1/saas", Router().use(["/me", "/agency", "/team"], auth.jwt), agency.router);
+
+	if (!operatorOnly) return;
+	const operator = Router();
+	operator.use(operatorOnly);
+	// Link a website already on Beacon to a customer (one added before the dashboard existed)
+	operator.post("/sites", async (req, res) => {
+		const { externalId, hostname, monitorId } = linkSiteBody.parse(req.body);
+		const customer = await runAsSystem(() => customers.findOrCreate(externalId));
+		await beacon.get(hostname); // must exist on Beacon
+		const site = await runAsSystem(() =>
+			SiteModel.findOneAndUpdate(
+				{ hostname },
+				{ $setOnInsert: { teamId: customer.teamId, hostname }, $set: { state: "live", ...(monitorId && { monitorId }) } },
+				{ upsert: true, new: true }
+			)
+		);
+		res.json({ success: true, msg: "Website linked", data: { id: String(site?._id), teamId: customer.teamId } });
+	});
+	operator.put("/customers/:externalId/agency", async (req, res) => {
+		const { agencyExternalId } = linkAgencyBody.parse(req.body);
+		const customer = await runAsSystem(() => customers.setAgency(String(req.params.externalId), agencyExternalId));
+		res.json({ success: true, msg: "Agency linked", data: customer });
+	});
+	app.use("/api/v1/saas/operator", operator);
+};

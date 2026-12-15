@@ -1,5 +1,5 @@
 import type { Schema } from "mongoose";
-import { isPaidMonitorType, type PaidMonitorType } from "@/saas/customers/paidMonitorTypes.js";
+import { isPaidMonitorType, type CustomerFeature } from "@/saas/customers/paidMonitorTypes.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
@@ -14,7 +14,7 @@ type NewMonitor = { teamId?: unknown; type?: unknown };
  * Global plugin: a new monitor of a paid type is refused unless the team's customer has it switched on.
  * At the model, so every way of creating one is covered: the API, import, MCP and heartbeat auto-create.
  */
-export const paidTypeGate = (findEnabledFeatures: (teamId: string) => Promise<PaidMonitorType[] | null>) => (schema: Schema) => {
+export const paidTypeGate = (findEnabledFeatures: (teamId: string) => Promise<CustomerFeature[] | null>) => (schema: Schema) => {
 	if (!schema.path("teamId") || !schema.path("type") || !schema.path("interval")) return; // only Monitor has all three
 	gated.add(schema);
 

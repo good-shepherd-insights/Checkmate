@@ -1,0 +1,28 @@
+import { saasErrors } from "@/saas/saas.errors.js";
+import { AppError } from "@/utils/AppError.js";
+
+const TIMEOUT_MS = 15_000;
+
+// JSON over HTTP to a service Beacon relies on. A failure is a 502 that names the service, never its token or body.
+export const callJson = async <T>(service: string, url: string, init: RequestInit & { token: string }): Promise<T> => {
+	const { token, ...rest } = init;
+	let res: Response;
+	try {
+		res = await fetch(url, {
+			...rest,
+			headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...rest.headers },
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		});
+	} catch (error) {
+		throw new AppError(saasErrors.upstreamFailed, { message: `${service} did not answer`, service, details: { error } });
+	}
+	const text = await res.text();
+	if (!res.ok) {
+		throw new AppError(saasErrors.upstreamFailed, {
+			message: `${service} answered ${res.status}`,
+			service,
+			details: { status: res.status, body: text.slice(0, 500) },
+		});
+	}
+	return (text ? JSON.parse(text) : null) as T;
+};

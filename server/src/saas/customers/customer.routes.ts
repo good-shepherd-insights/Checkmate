@@ -2,14 +2,14 @@ import crypto from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
-import { PaidMonitorTypes } from "@/saas/customers/paidMonitorTypes.js";
+import { CustomerFeatures, PaidMonitorTypes } from "@/saas/customers/paidMonitorTypes.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
 const SERVICE_NAME = "saasCustomers";
 
 const externalIdParam = z.object({ externalId: z.string().min(1).max(200) });
-const featuresBody = z.object({ enabledFeatures: z.array(z.enum(PaidMonitorTypes)) });
+const featuresBody = z.object({ enabledFeatures: z.array(z.enum(CustomerFeatures)) });
 
 const sameToken = (given: string, expected: string) => {
 	const a = crypto.createHash("sha256").update(given).digest();
@@ -17,7 +17,7 @@ const sameToken = (given: string, expected: string) => {
 	return crypto.timingSafeEqual(a, b);
 };
 
-const requireOperatorToken =
+export const requireOperatorToken =
 	(token: string): RequestHandler =>
 	(req, _res, next) => {
 		const header = req.headers.authorization ?? "";

@@ -16,7 +16,8 @@ import { auditLogRoutes } from "@/saas/audit/audit-log.routes.js";
 import { createAuditChanges } from "@/saas/audit/auditChanges.js";
 import { saasConfig } from "@/saas/config.js";
 import { CustomersRepository } from "@/saas/customers/customer.repository.js";
-import { createFeaturesHandler, createOperatorRouter } from "@/saas/customers/customer.routes.js";
+import { createFeaturesHandler, createOperatorRouter, requireOperatorToken } from "@/saas/customers/customer.routes.js";
+import { mountBeacon } from "@/saas/beacon/index.js";
 import { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
 import OidcController from "@/saas/oidc/oidc.controller.js";
 import { oidcRoutes } from "@/saas/oidc/oidc.routes.js";
@@ -86,5 +87,6 @@ export const saas = {
 		app.use("/api/v1/saas", team);
 		app.use("/api/v1/saas", buildRouter(auditLogRoutes, new AuditLogController(auditLogService), auth));
 		if (saasConfig.operatorToken) app.use("/api/v1/saas/operator", createOperatorRouter(customers, saasConfig.operatorToken));
+		mountBeacon(app, saasConfig, services, auth, customers, saasConfig.operatorToken ? requireOperatorToken(saasConfig.operatorToken) : null);
 	},
 };
