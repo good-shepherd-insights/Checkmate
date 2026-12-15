@@ -25,7 +25,8 @@ type PendingSignIn = { state: string; nonce: string; verifier: string };
 export interface IOidcService {
 	isEnabled(): boolean;
 	start(): Promise<{ redirectTo: string; pending: string }>;
-	finish(callbackQuery: string, pending: string | undefined, ip?: string): Promise<string>;
+	finish(callbackQuery: string, pending: string | undefined, ip?: string): Promise<{ token: string; idToken: string }>;
+	logoutUrl(): Promise<string | null>;
 }
 
 const hasRole = (claim: unknown, role: string): boolean => {
@@ -89,7 +90,6 @@ export class OidcService implements IOidcService {
 			nonce: pending.nonce,
 			code_challenge: await client.calculatePKCECodeChallenge(pending.verifier),
 			code_challenge_method: "S256",
-			prompt: "login", // Checkmate's /login sends people straight here, so a live Beacon session must not sign a logged-out user back in
 		});
 		const { jwtSecret } = this.settingsService.getSettings();
 		return { redirectTo: url.href, pending: jwt.sign(pending, jwtSecret, { expiresIn: STATE_TTL }) };
@@ -101,6 +101,7 @@ export class OidcService implements IOidcService {
 
 		let claims: client.IDToken;
 		let accessToken: string;
+		let idToken: string;
 		try {
 			if (!pending) throw new Error("No sign-in in progress");
 			const expected = jwt.verify(pending, settings.jwtSecret) as PendingSignIn;
@@ -112,8 +113,9 @@ export class OidcService implements IOidcService {
 				expectedNonce: expected.nonce,
 			});
 			const idClaims = tokens.claims();
-			if (!idClaims) throw new Error("No ID token");
+			if (!idClaims || !tokens.id_token) throw new Error("No ID token");
 			claims = idClaims;
+			idToken = tokens.id_token;
 			accessToken = tokens.access_token;
 		} catch (error: unknown) {
 			throw new AppError(oidcErrors.signInFailed, {
@@ -131,7 +133,15 @@ export class OidcService implements IOidcService {
 		const user = await runAsSystem(() => this.provision(customer, claims, email, role));
 		this.logger.info({ userId: user.id, teamId: user.teamId }, "Signed in with the provider");
 		await this.auditLogService.record({ teamId: user.teamId, action: "sign-in", actorId: user.id, ip });
-		return this.userService.issueToken({ ...user, avatarImage: "" }, settings);
+		return { token: this.userService.issueToken({ ...user, avatarImage: "" }, settings), idToken };
+	};
+
+	// Where the client ends the provider's session on logout; it adds id_token_hint. Null when the provider has none.
+	logoutUrl = async () => {
+		if (!this.oidcConfig) return null;
+		const config = await this.config();
+		if (!config.serverMetadata().end_session_endpoint) return null;
+		return client.buildEndSessionUrl(config, { post_logout_redirect_uri: `${this.settingsService.getSettings().clientHost}/login` }).href;
 	};
 
 	private emailFromUserInfo = async (accessToken: string, sub: string): Promise<string> => {

@@ -126,7 +126,9 @@ const signIn = async (claims: Record<string, unknown>, tamper: (q: URLSearchPara
 };
 const finish = async (claims: Record<string, unknown>, tamper?: (q: URLSearchParams, nonce: string) => void) => {
 	const { query, pending } = await signIn(claims, tamper);
-	return service.finish(query, pending);
+	const { token, idToken } = await service.finish(query, pending);
+	expect(idToken).toBeTruthy(); // kept by the client to end the provider session on logout
+	return token;
 };
 const ada = { sub: "ada-1", email: "ada@acme.test", given_name: "Ada", family_name: "L", [TENANT_CLAIM]: "acme" };
 
@@ -136,7 +138,7 @@ describe("Sign in with the OIDC provider", () => {
 		const url = new URL(redirectTo);
 		expect(url.origin + url.pathname).toBe(`${issuer}/authorize`);
 		expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-		expect(url.searchParams.get("prompt")).toBe("login");
+		expect(url.searchParams.has("prompt")).toBe(false); // a live provider session signs in without a screen
 		for (const p of ["state", "nonce", "code_challenge"]) expect(url.searchParams.get(p)).toBeTruthy();
 		expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT_URI);
 		expect(url.searchParams.get("scope")).toBe("openid email profile");

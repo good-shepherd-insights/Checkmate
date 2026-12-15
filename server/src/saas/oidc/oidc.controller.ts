@@ -30,7 +30,8 @@ class OidcController implements IOidcController {
 	}
 
 	status: Handler = async (_req, res) => {
-		res.json({ success: true, msg: "Sign-in options retrieved successfully", data: { enabled: this.oidcConfig !== null } });
+		const logoutUrl = await this.oidcService.logoutUrl();
+		res.json({ success: true, msg: "Sign-in options retrieved successfully", data: { enabled: this.oidcConfig !== null, logoutUrl } });
 	};
 
 	start: Handler = async (_req, res) => {
@@ -52,9 +53,9 @@ class OidcController implements IOidcController {
 		const pending: unknown = req.cookies?.[PENDING_COOKIE];
 		res.clearCookie(PENDING_COOKIE, { path: PENDING_COOKIE_PATH });
 		try {
-			const token = await this.oidcService.finish(query, typeof pending === "string" ? pending : undefined, req.ip);
-			// fragment, so the token never reaches a server log or a Referer header
-			res.redirect(`${clientHost}/login#token=${encodeURIComponent(token)}`);
+			const { token, idToken } = await this.oidcService.finish(query, typeof pending === "string" ? pending : undefined, req.ip);
+			// fragment, so the tokens never reach a server log or a Referer header; the ID token is kept to end the provider session on logout
+			res.redirect(`${clientHost}/login#token=${encodeURIComponent(token)}&idToken=${encodeURIComponent(idToken)}`);
 		} catch (error: unknown) {
 			if (!(error instanceof AppError)) throw error;
 			this.logger.warn({ err: error, status: error.status }, "Sign-in with the provider failed");

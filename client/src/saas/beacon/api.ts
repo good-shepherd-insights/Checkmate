@@ -1,5 +1,6 @@
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
+import { isAxiosError } from "axios";
 import useSWR, { useSWRConfig } from "swr";
 import { setAuthState } from "@/Features/Auth/authSlice";
 import { useGet } from "@/Hooks/UseApi";
@@ -63,13 +64,29 @@ export type BeaconSite = {
 	shield: boolean;
 };
 
-// Hosted mode is on when the server offers Beacon sign-in; the route answers either way. null until known.
-export const useHosted = () => {
-	const { data, isLoading } = useGet<{ enabled: boolean }>("/auth/oidc", undefined, {
-		shouldRetryOnError: false,
-	});
-	return isLoading ? null : Boolean(data?.enabled);
+// With hosted mode off the route isn't mounted. Any other failure is a server restarting: "not known yet", never "off",
+// or Checkmate's own login shows to customers until the page is reloaded
+const notHosted = (err: unknown) => isAxiosError(err) && err.response?.status === 404;
+
+/** Beacon sign-in: hosted is null until known, then whether hosted mode is on. Retries until the server answers. */
+export const useSignInStatus = () => {
+	const { data, error } = useGet<{ enabled: boolean; logoutUrl: string | null }>(
+		"/auth/oidc",
+		undefined,
+		{
+			shouldRetryOnError: true, // the app turns retries off
+			dedupingInterval: 0, // or a retry inside the app's 5 s window gets the old failure back
+			onErrorRetry: (err, _key, _config, revalidate, opts) => {
+				if (!notHosted(err)) setTimeout(() => revalidate(opts), 2000);
+			},
+		}
+	);
+	return {
+		hosted: data ? data.enabled : notHosted(error) ? false : null,
+		logoutUrl: data?.logoutUrl ?? null,
+	};
 };
+export const useHosted = () => useSignInStatus().hosted;
 
 export const useMe = (enabled = true) => useGet<Me>(enabled ? "/saas/me" : null);
 export const useSites = () =>

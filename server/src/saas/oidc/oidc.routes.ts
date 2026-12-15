@@ -15,8 +15,8 @@ export const oidcRoutes: RouteTable<IOidcController> = {
 			method: "get",
 			path: "/",
 			handler: "status",
-			summary: "Whether sign-in with the OpenID Connect provider is on, so the login page can offer it",
-			response: z.object({ enabled: z.boolean() }),
+			summary: "Whether sign-in with the OpenID Connect provider is on, and where logout ends the provider session",
+			response: z.object({ enabled: z.boolean(), logoutUrl: z.string().nullable() }),
 		},
 		{
 			method: "get",
