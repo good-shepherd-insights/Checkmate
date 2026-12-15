@@ -4,22 +4,17 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { usePost } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
-import { useSites } from "@/saas/beacon/api";
+import { useAddWebsite, useSites } from "@/saas/beacon/api";
 import { Card, Note, Split, Step } from "@/saas/beacon/ui";
 
 // Adding a website: connect takes the domain, the server sets up the rest and the list polls until it is live
 export const AddWebsite = () => {
 	const { t } = useTranslation();
 	const isAdmin = useIsAdmin();
-	const { post, loading } = usePost<object, { url: string }>();
+	const { add, loading } = useAddWebsite();
 	const sites = useSites().data ?? [];
 	const pending = sites.filter((s) => s.state !== "live").at(-1);
-	const connect = async () => {
-		const res = await post("/saas/sites", {});
-		if (res?.data?.url) window.location.assign(res.data.url);
-	};
 	const stuck = pending && pending.state !== "connecting";
 	const waiting = pending?.hostname ? "now" : "todo";
 
@@ -33,7 +28,7 @@ export const AddWebsite = () => {
 						<Button
 							variant="contained"
 							disabled={loading}
-							onClick={connect}
+							onClick={add}
 						>
 							{t(stuck ? "saas.beacon.add.again" : "saas.beacon.add.connect")}
 						</Button>

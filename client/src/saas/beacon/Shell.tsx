@@ -9,7 +9,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { HEADER_LINK_WIDTH, LAYOUT } from "@/Utils/Theme/constants";
 import { fontWeights } from "@/Utils/Theme/Palette";
-import { useMe } from "@/saas/beacon/api";
+import { useAddWebsite, useMe } from "@/saas/beacon/api";
 import { AccountMenu } from "@/saas/beacon/AccountMenu";
 import { AgencyBar } from "@/saas/beacon/AgencyBar";
 import { Nav } from "@/saas/beacon/Nav";
@@ -55,6 +55,7 @@ const Logo = () => {
  */
 export const Shell = () => {
 	const theme = useTheme();
+	const addWebsite = useAddWebsite();
 	const { t } = useTranslation();
 	const { hostname } = useParams();
 	const me = useMe().data;
@@ -96,8 +97,8 @@ export const Shell = () => {
 							<Box display={{ xs: "none", md: "block" }}>
 								<Button
 									variant="outlined"
-									component={RouterLink}
-									to="/beacon/add"
+									disabled={addWebsite.loading}
+									onClick={addWebsite.add}
 								>
 									{t("saas.beacon.nav.addWebsite")}
 								</Button>

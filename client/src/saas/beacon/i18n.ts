@@ -405,6 +405,9 @@ i18n.addResourceBundle(
 					domainNote: "You confirm the change once on connect.",
 					setup: "We set up your site",
 					setupNote: "Pages for crawlers, uptime monitor and alerts are created for you.",
+					google: "Connect Google",
+					googleNote:
+						"Optional: see your Google searches and which pages Google has indexed.",
 					button: "Add your website",
 				},
 				websites: {

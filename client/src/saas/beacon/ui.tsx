@@ -332,7 +332,7 @@ export const Step = ({
 				justifyContent="center"
 				{...look}
 			>
-				✓
+				{state === "done" && "✓"}
 			</Box>
 			<Stack gap={SPACING.SM}>
 				<Typography fontWeight={fontWeights.semibold}>{title}</Typography>

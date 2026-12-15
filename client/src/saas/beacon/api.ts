@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { isAxiosError } from "axios";
 import useSWR, { useSWRConfig } from "swr";
 import { setAuthState } from "@/Features/Auth/authSlice";
-import { useGet } from "@/Hooks/UseApi";
+import { useGet, usePost } from "@/Hooks/UseApi";
+import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { post } from "@/Utils/ApiClient";
 import type { ApiResponse } from "@/Hooks/UseApi";
 import type { User } from "@/Types/User";
@@ -96,6 +97,21 @@ export const useSites = () =>
 			d?.data?.some((s: Site) => s.state === "connecting") ? 10_000 : 0,
 	});
 // One website's route on the hosted server; every read and change of a site goes through it
+/**
+ * Add a website: straight to connect's page, which comes back to /beacon/add to show the setup's progress.
+ * Someone who isn't an admin can't add one, so they get that page, which says to ask an admin.
+ */
+export const useAddWebsite = () => {
+	const isAdmin = useIsAdmin();
+	const navigate = useNavigate();
+	const { post, loading } = usePost<object, { url: string }>();
+	const add = async () => {
+		if (!isAdmin) return navigate("/beacon/add");
+		const res = await post("/saas/sites", {});
+		if (res?.data?.url) window.location.assign(res.data.url);
+	};
+	return { add, loading };
+};
 export const siteApi = (hostname: string, rest = "") =>
 	`/saas/sites/${encodeURIComponent(hostname)}${rest}`;
 export const useSiteData = <T>(

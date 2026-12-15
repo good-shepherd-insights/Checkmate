@@ -9,10 +9,11 @@ import MenuItem from "@mui/material/MenuItem";
 import { useTheme } from "@mui/material/styles";
 import { ChevronDown } from "lucide-react";
 import { Icon } from "@/Components/design-elements";
-import { useSites } from "@/saas/beacon/api";
+import { useAddWebsite, useSites } from "@/saas/beacon/api";
 
 // The website menu: every website on the account, all of them at once, or a new one
 export const SiteSwitcher = ({ hostname }: { hostname?: string }) => {
+	const addWebsite = useAddWebsite();
 	const { t } = useTranslation();
 	const theme = useTheme();
 	const navigate = useNavigate();
@@ -70,7 +71,13 @@ export const SiteSwitcher = ({ hostname }: { hostname?: string }) => {
 					</MenuItem>
 				)}
 				<Divider />
-				<MenuItem onClick={() => go("/beacon/add")}>
+				<MenuItem
+					disabled={addWebsite.loading}
+					onClick={() => {
+						setAnchor(null);
+						void addWebsite.add();
+					}}
+				>
 					{t("saas.beacon.nav.addWebsite")}
 				</MenuItem>
 			</Menu>
