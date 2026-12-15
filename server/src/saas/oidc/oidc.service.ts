@@ -190,7 +190,9 @@ export class OidcService implements IOidcService {
 		}
 		// unlinked, the user would block this email from ever signing in
 		await this.identitiesRepository.link(claims.sub, user.id).catch(async (error: unknown) => {
-			await this.usersRepository.deleteById(user.id);
+			await this.usersRepository
+				.deleteById(user.id)
+				.catch((cleanup: unknown) => this.logger.error({ err: cleanup, userId: user.id }, "Removing an unlinked user failed"));
 			throw error;
 		});
 		return user;
