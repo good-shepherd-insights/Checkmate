@@ -26,7 +26,6 @@ const swrConfig = {
 function App() {
 	const mode = useSelector((state: RootState) => state.ui.mode);
 	const theme = useSaasTheme(mode === "light" ? lightTheme : darkTheme);
-	if (!theme) return null;
 
 	return (
 		<SWRConfig value={swrConfig}>

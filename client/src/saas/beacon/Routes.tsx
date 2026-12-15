@@ -49,6 +49,7 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const open = OPEN.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 	const me = useMe(Boolean(hosted && signedIn && !open));
 
+	if (hosted === null) return null; // not known yet: nothing, rather than a screen in the wrong theme
 	if (!hosted || open) return children;
 	if (pathname === "/beacon" || pathname.startsWith("/beacon/"))
 		return (

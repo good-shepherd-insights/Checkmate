@@ -138,13 +138,12 @@ const addFonts = () => {
 };
 
 /**
- * Hosted mode: style C for every screen, Beacon's and Checkmate's. Otherwise Checkmate's own.
- * null until it is known, so nothing paints in the wrong theme first.
+ * Hosted mode: style C for every screen, Beacon's and Checkmate's. Otherwise, and until it is known, Checkmate's
+ * own (SaasRoutes shows nothing until then, so no screen paints in the wrong theme).
  */
-export const useSaasTheme = (checkmate: Theme): Theme | null => {
+export const useSaasTheme = (checkmate: Theme): Theme => {
 	const hosted = useHosted();
 	return useMemo(() => {
-		if (hosted === null) return null;
 		if (!hosted) return checkmate;
 		addFonts();
 		return beaconTheme;
