@@ -8,7 +8,7 @@ export const createAuditChanges = (auditLogService: IAuditLogService) => (req: R
 	if (READS.has(req.method)) return next();
 	res.on("finish", () => {
 		const user = req.user; // set by authentication, after this middleware ran
-		if (!user?.teamId) return;
+		if (!user?.teamId || res.statusCode >= 400) return; // Change history shows changes, not failed attempts
 		const routePath = typeof req.route?.path === "string" ? `${req.baseUrl}${req.route.path}` : req.baseUrl;
 		void auditLogService.record({
 			teamId: String(user.teamId),
