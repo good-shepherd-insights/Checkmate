@@ -61,19 +61,11 @@ export const saas = {
 		const customers = new CustomersRepository();
 		const identities = new IdentitiesRepository();
 		const auditLogService = new AuditLogService(new MongoAuditLogsRepository(), logger);
-		const signInGuard = createSignInGuard(usersRepository, identities, auditLogService, saasConfig.oidc !== null);
-		const oidcService = new OidcService(
-			saasConfig.oidc,
-			settingsService,
-			customers,
-			identities,
-			usersRepository,
-			userService,
-			auditLogService,
-			logger
-		);
+		const signInGuard = createSignInGuard(usersRepository, identities, saasConfig.oidc !== null);
+		const oidcService = new OidcService(saasConfig.oidc, settingsService, customers, identities, usersRepository, userService, logger);
 
-		app.use("/api/v1", createAuditChanges(auditLogService));
+		// Only the website actions the Change history card shows are recorded: cache, refresh, settings, removal
+		app.use("/api/v1/saas/sites", createAuditChanges(auditLogService));
 		app.post("/api/v1/auth/login", signInGuard.passwordSignIn);
 		app.post("/api/v1/auth/recovery/request", signInGuard.recovery);
 		app.post("/api/v1/auth/register", signInGuard.register);

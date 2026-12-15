@@ -53,7 +53,7 @@ class OidcController implements IOidcController {
 		const pending: unknown = req.cookies?.[PENDING_COOKIE];
 		res.clearCookie(PENDING_COOKIE, { path: PENDING_COOKIE_PATH });
 		try {
-			const { token, idToken } = await this.oidcService.finish(query, typeof pending === "string" ? pending : undefined, req.ip);
+			const { token, idToken } = await this.oidcService.finish(query, typeof pending === "string" ? pending : undefined);
 			// fragment, so the tokens never reach a server log or a Referer header; the ID token is kept to end the provider session on logout
 			res.redirect(`${clientHost}/login#token=${encodeURIComponent(token)}&idToken=${encodeURIComponent(idToken)}`);
 		} catch (error: unknown) {

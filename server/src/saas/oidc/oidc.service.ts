@@ -8,7 +8,6 @@ import type { CustomersRepository } from "@/saas/customers/customer.repository.j
 import type { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
 import type { IUsersRepository } from "@/domain/users/user.repository.interface.js";
 import type { IUserService } from "@/domain/users/user.service.js";
-import type { IAuditLogService } from "@/saas/audit/audit-log.service.js";
 import type { UserResponse, UserRole } from "@/domain/users/user.type.js";
 import { oidcErrors } from "@/saas/oidc/oidc.errors.js";
 import { AppError } from "@/utils/AppError.js";
@@ -25,7 +24,7 @@ type PendingSignIn = { state: string; nonce: string; verifier: string };
 export interface IOidcService {
 	isEnabled(): boolean;
 	start(): Promise<{ redirectTo: string; pending: string }>;
-	finish(callbackQuery: string, pending: string | undefined, ip?: string): Promise<{ token: string; idToken: string }>;
+	finish(callbackQuery: string, pending: string | undefined): Promise<{ token: string; idToken: string }>;
 	logoutUrl(): Promise<string | null>;
 }
 
@@ -47,7 +46,6 @@ export class OidcService implements IOidcService {
 		private identitiesRepository: IdentitiesRepository,
 		private usersRepository: IUsersRepository,
 		private userService: IUserService,
-		private auditLogService: IAuditLogService,
 		logger: ILogger,
 		private discover: typeof client.discovery = client.discovery
 	) {
@@ -95,7 +93,7 @@ export class OidcService implements IOidcService {
 		return { redirectTo: url.href, pending: jwt.sign(pending, jwtSecret, { expiresIn: STATE_TTL }) };
 	};
 
-	finish = async (callbackQuery: string, pending: string | undefined, ip?: string) => {
+	finish = async (callbackQuery: string, pending: string | undefined) => {
 		const settings = this.settingsService.getSettings();
 		const { redirectUri, tenantClaim, roleClaim, adminRole, operatorSubjects } = this.oidc();
 
@@ -136,7 +134,6 @@ export class OidcService implements IOidcService {
 			user = await runAsSystem(() => this.provision(customer, claims, email, role));
 		}
 		this.logger.info({ userId: user.id, teamId: user.teamId }, "Signed in with the provider");
-		await this.auditLogService.record({ teamId: user.teamId, action: "sign-in", actorId: user.id, ip });
 		return { token: this.userService.issueToken({ ...user, avatarImage: "" }, settings), idToken };
 	};
 

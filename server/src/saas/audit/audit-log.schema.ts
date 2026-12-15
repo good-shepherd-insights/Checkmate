@@ -4,7 +4,7 @@ export const auditLogSchema = z
 	.object({
 		id: z.string(),
 		teamId: z.string(),
-		action: z.string(), // "sign-in", "sign-in-failed", or "<METHOD> <route>" for a change
+		action: z.string(), // "<METHOD> <route>" of a website action
 		path: z.string().optional(), // the request path, with ids
 		status: z.number().optional(), // HTTP status of the change
 		actorId: z.string().optional(), // user id
