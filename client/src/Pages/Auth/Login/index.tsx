@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import { setAuthState } from "@/Features/Auth/authSlice";
 import { useLazyGet, usePost } from "@/Hooks/UseApi";
 import { FormTextField } from "@/Components/inputs/forms/FormTextField";
+import { ProviderSignIn } from "@/saas/ProviderSignIn";
 
 const LoginPage = () => {
 	const { t } = useTranslation();
@@ -61,6 +62,7 @@ const LoginPage = () => {
 				title={t("pages.auth.login.title")}
 				subtitle={t("pages.auth.login.subtitle")}
 			>
+				<ProviderSignIn />
 				<FormTextField
 					name="email"
 					fieldLabel={t("pages.auth.common.form.option.email.label")}

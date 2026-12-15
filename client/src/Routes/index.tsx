@@ -4,6 +4,7 @@ import NotFound from "@/Pages/NotFound";
 
 // Auth
 import AuthLogin from "@/Pages/Auth/Login";
+import OidcCallback from "@/saas/OidcCallback";
 import AuthRegister from "@/Pages/Auth/Register";
 import AuthForgotPassword from "@/Pages/Auth/Recovery";
 import AuthSetNewPassword from "@/Pages/Auth/SetNewPassword";
@@ -395,6 +396,11 @@ const Routes = () => {
 						<AuthLogin />
 					</>
 				}
+			/>
+
+			<Route
+				path="/oidc/callback"
+				element={<OidcCallback />}
 			/>
 
 			<Route

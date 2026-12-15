@@ -12,6 +12,7 @@ const PENDING_COOKIE = "checkmate_oidc";
 const PENDING_COOKIE_PATH = "/api/v1/auth/oidc";
 
 export interface IOidcController {
+	status: RequestHandler;
 	start: RequestHandler;
 	callback: RequestHandler;
 }
@@ -27,6 +28,10 @@ class OidcController implements IOidcController {
 	) {
 		this.logger = logger.child({ service: SERVICE_NAME });
 	}
+
+	status: Handler = async (_req, res) => {
+		res.json({ success: true, msg: "Sign-in options retrieved successfully", data: { enabled: this.oidcConfig !== null } });
+	};
 
 	start: Handler = async (_req, res) => {
 		const { redirectTo, pending } = await this.oidcService.start();

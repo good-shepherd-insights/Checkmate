@@ -2,6 +2,7 @@ import type { IOidcController } from "@/saas/oidc/oidc.controller.js";
 import type { RouteTable } from "@/api/routes/defineRoutes.js";
 import { oidcErrors } from "@/saas/oidc/oidc.errors.js";
 import { userErrors } from "@/domain/users/user.errors.js";
+import { z } from "zod";
 
 const redirect = (description: string) => ({ 302: { description } });
 
@@ -10,6 +11,13 @@ export const oidcRoutes: RouteTable<IOidcController> = {
 	tag: "auth",
 	auth: "none",
 	routes: [
+		{
+			method: "get",
+			path: "/",
+			handler: "status",
+			summary: "Whether sign-in with the OpenID Connect provider is on, so the login page can offer it",
+			response: z.object({ enabled: z.boolean() }),
+		},
 		{
 			method: "get",
 			path: "/start",

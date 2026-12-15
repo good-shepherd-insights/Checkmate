@@ -78,6 +78,7 @@ import { FormSwitchField } from "@/Components/inputs/forms/FormSwitchField";
 import type { ProxyResponse } from "@/Types/Proxy";
 import { formatDuration } from "@/Utils/TimeUtils";
 import { toHeartbeatSlug } from "@/Utils/heartbeat";
+import { useHiddenMonitorTypes } from "@/saas/useHiddenMonitorTypes";
 
 const httpMethodOptions = HttpMethods.map((method) => ({
 	value: method,
@@ -532,16 +533,17 @@ const CreateMonitorPage = () => {
 		[t]
 	);
 
+	const hiddenTypes = useHiddenMonitorTypes();
 	const typeOptions = useMemo(
 		() =>
-			SelectableMonitorTypes.map((type) => ({
+			SelectableMonitorTypes.filter((type) => !hiddenTypes.has(type)).map((type) => ({
 				value: type,
 				label: t(`pages.common.monitors.monitorTypes.${monitorTypeLabelKey[type]}`),
 				description: t(
 					`pages.createMonitor.form.type.${monitorTypeLabelKey[type]}Description`
 				),
 			})),
-		[t]
+		[t, hiddenTypes]
 	);
 
 	const strategyOptions = useMemo(
