@@ -9,5 +9,8 @@ export const saasErrors = {
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist
 	clientNotFound: { status: 404, description: "Client not found" },
 	notConfigured: { status: 503, description: "This part of Beacon is not set up on this server" },
+	googleNotConnected: { status: 404, description: "Google is not connected" },
+	googleLost: { status: 409, description: "Google stopped sharing data; connect again" },
+	googleNoProperty: { status: 404, description: "This Google account has no Search Console property for the website" },
 	upstreamFailed: { status: 502, description: "A service Beacon relies on did not answer" },
 } satisfies Record<string, ErrorDefinition>;

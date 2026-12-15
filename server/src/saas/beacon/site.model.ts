@@ -1,4 +1,6 @@
 import { Schema, model, type Types } from "mongoose";
+import { saasErrors } from "@/saas/saas.errors.js";
+import { AppError } from "@/utils/AppError.js";
 
 export const SiteStates = ["connecting", "stalled", "expired", "live", "failed"] as const;
 export type SiteState = (typeof SiteStates)[number];
@@ -34,3 +36,13 @@ const SiteSchema = new Schema<SiteDocument>(
 
 export const SiteModel = model<SiteDocument>("SaasSite", SiteSchema);
 export type { SiteDocument };
+
+/**
+ * A live website of the current team, by hostname. The tenant guard scopes the lookup, so another team's site
+ * answers the same 404 as one that doesn't exist: every Beacon or Google call on a hostname goes through this first.
+ */
+export const ownedHostname = async (hostname: string): Promise<string> => {
+	const site = await SiteModel.findOne({ hostname, state: "live" }, { hostname: 1 }).lean();
+	if (!site?.hostname) throw new AppError(saasErrors.siteNotFound, { service: "beaconSites" });
+	return site.hostname;
+};

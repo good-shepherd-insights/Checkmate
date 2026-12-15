@@ -26,6 +26,10 @@ const saasEnvSchema = z
 		ZITADEL_API_URL: z.url("ZITADEL_API_URL must be a valid URL").optional(),
 		ZITADEL_API_TOKEN: z.string().optional(),
 		ZITADEL_PROJECT_ID: z.string().optional(),
+		// Google Search Console, read only: an OAuth client with GOOGLE_REDIRECT_URI (…/api/v1/saas/google/callback) registered on it
+		GOOGLE_CLIENT_ID: z.string().optional(),
+		GOOGLE_CLIENT_SECRET: z.string().optional(),
+		GOOGLE_REDIRECT_URI: z.url("GOOGLE_REDIRECT_URI must be a valid URL").optional(),
 	})
 	.refine((env) => !env.OIDC_ISSUER || (env.OIDC_CLIENT_ID && env.OIDC_REDIRECT_URI && env.OIDC_TENANT_CLAIM), {
 		message: "OIDC_ISSUER needs OIDC_CLIENT_ID, OIDC_REDIRECT_URI and OIDC_TENANT_CLAIM",
@@ -48,6 +52,7 @@ export type BeaconConfig = {
 	connect: { url: string; apiKey: string } | null;
 	cloudflareDnsToken: string | null;
 	zitadel: { url: string; token: string; projectId: string } | null;
+	google: { clientId: string; clientSecret: string; redirectUri: string } | null;
 };
 
 export type SaasConfig = BeaconConfig & {
@@ -68,6 +73,10 @@ export const parseSaasConfig = (env: Record<string, string | undefined>): SaasCo
 		zitadel:
 			parsed.ZITADEL_API_URL && parsed.ZITADEL_API_TOKEN && parsed.ZITADEL_PROJECT_ID
 				? { url: parsed.ZITADEL_API_URL, token: parsed.ZITADEL_API_TOKEN, projectId: parsed.ZITADEL_PROJECT_ID }
+				: null,
+		google:
+			parsed.GOOGLE_CLIENT_ID && parsed.GOOGLE_CLIENT_SECRET && parsed.GOOGLE_REDIRECT_URI
+				? { clientId: parsed.GOOGLE_CLIENT_ID, clientSecret: parsed.GOOGLE_CLIENT_SECRET, redirectUri: parsed.GOOGLE_REDIRECT_URI }
 				: null,
 		operatorToken: parsed.SAAS_OPERATOR_TOKEN ?? null,
 		oidc:

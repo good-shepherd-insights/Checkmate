@@ -2,10 +2,9 @@ import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import { AGENCY_SETTINGS, CUSTOMER_SETTINGS, type BeaconClient } from "@/saas/beacon/beacon.client.js";
-import { SiteModel } from "@/saas/beacon/site.model.js";
+import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
 import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
-import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 import { middlewareErrors } from "@/api/middleware/middleware.errors.js";
 
@@ -33,7 +32,7 @@ const settingsBody = z
 	.strict();
 
 const isAdmin = (req: Request) => req.user?.role?.some((role) => role === "admin" || role === "superadmin") ?? false;
-const requireAdmin: RequestHandler = (req, _res, next) =>
+export const requireAdmin: RequestHandler = (req, _res, next) =>
 	next(isAdmin(req) ? undefined : new AppError(middlewareErrors.forbidden, { message: "Only an admin can change this", service: SERVICE_NAME }));
 
 /**
@@ -44,12 +43,7 @@ const requireAdmin: RequestHandler = (req, _res, next) =>
 export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Agency, services: Pick<ApiServices, "monitorService">) => {
 	const router = Router();
 
-	const owned = async (req: Request): Promise<string> => {
-		const { hostname } = hostParam.parse(req.params);
-		const site = await SiteModel.findOne({ hostname, state: "live" }, { hostname: 1 }).lean();
-		if (!site?.hostname) throw new AppError(saasErrors.siteNotFound, { service: SERVICE_NAME });
-		return site.hostname;
-	};
+	const owned = (req: Request) => ownedHostname(hostParam.parse(req.params).hostname);
 	const send = (res: Parameters<RequestHandler>[1], data: unknown) => res.json({ success: true, msg: "OK", data });
 
 	router.get("/", async (_req, res) => {

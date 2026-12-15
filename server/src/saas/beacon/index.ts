@@ -6,6 +6,7 @@ import type { SaasConfig } from "@/saas/config.js";
 import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { createAgency } from "@/saas/beacon/agency.js";
 import { createBeaconClient } from "@/saas/beacon/beacon.client.js";
+import { createGoogle } from "@/saas/beacon/google.js";
 import { createSetup } from "@/saas/beacon/setup.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
 import { createSitesRouter } from "@/saas/beacon/sites.js";
@@ -40,6 +41,9 @@ export const mountBeacon = (
 		res.status(done ? 200 : 409).json({ success: done, msg: done ? "OK" : "Already in progress" });
 	});
 
+	const google = createGoogle(config.google, services);
+	app.get("/api/v1/saas/google/callback", google.callback);
+	app.use("/api/v1/saas/google", auth.jwt, google.router);
 	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, setup, agency, services));
 	app.use("/api/v1/saas", Router().use(["/me", "/agency", "/team"], auth.jwt), agency.router);
 
