@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
 import { Shell } from "@/saas/beacon/Shell";
+import { AddWebsite } from "@/saas/beacon/pages/AddWebsite";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
 import { More } from "@/saas/beacon/pages/More";
@@ -82,6 +83,10 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 						<Route
 							path="websites"
 							element={<Websites />}
+						/>
+						<Route
+							path="add"
+							element={<AddWebsite />}
 						/>
 						<Route path=":hostname">
 							<Route
