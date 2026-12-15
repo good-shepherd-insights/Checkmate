@@ -5,6 +5,7 @@ import { AGENCY_SETTINGS, CUSTOMER_SETTINGS, type BeaconClient } from "@/saas/be
 import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
 import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
+import { send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 import { middlewareErrors } from "@/api/middleware/middleware.errors.js";
 
@@ -44,7 +45,6 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 	const router = Router();
 
 	const owned = (req: Request) => ownedHostname(hostParam.parse(req.params).hostname);
-	const send = (res: Parameters<RequestHandler>[1], data: unknown) => res.json({ success: true, msg: "OK", data });
 
 	router.get("/", async (_req, res) => {
 		const sites = await SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1 }).sort({ createdAt: 1 }).lean();
@@ -67,10 +67,10 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 		send(res, await beacon.crawlers(hostname, daysQuery.parse(req.query).days));
 	});
 
-	router.post("/:hostname/purge", requireAdmin, async (req, res) => send(res, await beacon.purge(await owned(req))));
+	router.post("/:hostname/purge", requireAdmin, async (req, res) => send(res, await beacon.purge(await owned(req)), "Cache cleared"));
 	router.post("/:hostname/recache", requireAdmin, async (req, res) => {
 		const hostname = await owned(req);
-		send(res, await beacon.recache(hostname, recacheBody.parse(req.body ?? {}).paths));
+		send(res, await beacon.recache(hostname, recacheBody.parse(req.body ?? {}).paths), "Pages queued to refresh");
 	});
 
 	// A customer changes only the badge; an agency also its position, the refresh schedule and shielding
@@ -80,7 +80,7 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 		const allowed: readonly string[] = (await agency.isAgency(req)) ? AGENCY_SETTINGS : CUSTOMER_SETTINGS;
 		const refused = Object.keys(settings).filter((key) => !allowed.includes(key));
 		if (refused.length) throw new AppError(middlewareErrors.forbidden, { message: `Not allowed: ${refused.join(", ")}`, service: SERVICE_NAME });
-		send(res, await beacon.update(hostname, settings));
+		send(res, await beacon.update(hostname, settings), "Settings saved");
 	});
 
 	// Remove a website from Beacon's dashboard (agency only): its monitor goes, the link goes. Beacon keeps serving it.
@@ -89,7 +89,7 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 		const site = await SiteModel.findOne({ hostname });
 		if (site?.monitorId) await services.monitorService.deleteMonitor({ teamId: String(req.user?.teamId), monitorId: String(site.monitorId) });
 		await SiteModel.deleteOne({ hostname });
-		send(res, { hostname });
+		send(res, { hostname }, "Website removed");
 	});
 
 	return router;

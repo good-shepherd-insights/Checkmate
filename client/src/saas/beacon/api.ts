@@ -7,6 +7,8 @@ import { post } from "@/Utils/ApiClient";
 import type { ApiResponse } from "@/Hooks/UseApi";
 import type { User } from "@/Types/User";
 import type { MonitorDetailsResponse } from "@/Types/Monitor";
+import type { IncidentsResponse } from "@/Types/Incident";
+import type { Notification } from "@/Types/Notification";
 import type { Range } from "@/saas/beacon/ui";
 
 // Shapes of the hosted server's Beacon routes (server/src/saas/beacon)
@@ -34,7 +36,7 @@ export type CrawlerRow = {
 	rendered: number;
 	origin: number;
 	error: number;
-	avg_ms: number;
+	fake?: number; // claimed to be a search crawler but failed Beacon's check
 };
 export type Crawlers = {
 	daily: { day: string; requests: Partial<Record<CrawlerKind, number>> }[];
@@ -126,3 +128,46 @@ export const useSwitchTeam = () => {
 		navigate(to);
 	};
 };
+
+// Google Search Console, through the hosted server (server/src/saas/beacon/google.ts)
+export type GoogleStatus = { available: boolean; email: string | null };
+export type GoogleSite = {
+	property: string;
+	days: number;
+	totals: { clicks: number; impressions: number; ctr: number; position: number | null };
+	searches: { query: string; clicks: number; impressions: number }[];
+	sitemaps: {
+		path: string;
+		lastRead: string | null;
+		errors: number;
+		warnings: number;
+		pending: boolean;
+	}[];
+};
+export type Inspection = {
+	path: string;
+	verdict: string | null;
+	coverage: string | null;
+	lastCrawl: string | null;
+	crawledAs: string | null;
+};
+export const useGoogle = () => useGet<GoogleStatus>("/saas/google");
+export const useGoogleSite = (hostname: string | undefined, connected: boolean) =>
+	useGet<GoogleSite>(
+		hostname && connected ? `/saas/google/sites/${encodeURIComponent(hostname)}` : null
+	);
+
+// The website monitor's incidents in a date range, newest first, through Checkmate's own route
+const INCIDENT_ROWS = 50;
+export const useIncidents = (monitorId: string | null | undefined, range: Range) =>
+	useGet<IncidentsResponse>(
+		monitorId
+			? `/incidents/team?monitorId=${monitorId}&dateRange=${range.checkmate}&sortOrder=desc&page=0&rowsPerPage=${INCIDENT_ROWS}`
+			: null
+	);
+
+// The team's alert channels, from Checkmate; a monitor names the ones it uses
+export const useNotifications = () => useGet<Notification[]>("/notifications/team");
+
+export type Member = { userId: string; name: string; email: string; admin: boolean };
+export const useMembers = () => useGet<Member[]>("/saas/team/members");

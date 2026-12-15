@@ -7,6 +7,7 @@ import { ownedHostname } from "@/saas/beacon/site.model.js";
 import { requireAdmin } from "@/saas/beacon/sites.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
+import { send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 
 const SERVICE_NAME = "google";
@@ -147,7 +148,6 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 	};
 
 	const router = Router();
-	const send = (res: Parameters<RequestHandler>[1], data: unknown) => res.json({ success: true, msg: "OK", data });
 	const teamOf = (req: Parameters<RequestHandler>[0]) => String(req.user?.teamId);
 
 	// Whether this team has Google connected, and as whom
@@ -178,7 +178,7 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 		const row = await GoogleModel.findOneAndDelete({});
 		accessTokens.delete(teamOf(req));
 		if (row) await google(`${REVOKE_URL}?token=${encodeURIComponent(crypto.decrypt(row.refreshToken))}`, { method: "POST" }).catch(() => null);
-		send(res, null);
+		send(res, null, "Google disconnected");
 	});
 
 	// Search, sitemaps and (separately, as it is slow) page indexing for one of the team's websites

@@ -8,6 +8,7 @@ import type { ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
+import { send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 import { middlewareErrors } from "@/api/middleware/middleware.errors.js";
 
@@ -68,7 +69,6 @@ export const createAgency = (
 	};
 
 	const router = Router();
-	const send = (res: Parameters<RequestHandler>[1], data: unknown) => res.json({ success: true, msg: "OK", data });
 
 	// Who the caller is in Beacon: their own customer or agency, and the client they are viewing, if any
 	router.get("/me", async (req, res) => {
@@ -94,7 +94,7 @@ export const createAgency = (
 		const own = (await home(req)) as Customer;
 		const orgId = await zitadel.createCustomer(name, email);
 		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId));
-		send(res, { teamId: client.teamId, name });
+		send(res, { teamId: client.teamId, name }, "Client added. Their admin gets an email to sign in.");
 	});
 
 	/**
@@ -127,7 +127,7 @@ export const createAgency = (
 		const { email, admin } = newMember.parse(req.body);
 		const customer = await runAsSystem(() => customers.findByTeam(String(req.user?.teamId)));
 		if (!customer) throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
-		send(res, { userId: await zitadel.inviteMember(customer.externalId, email, admin) });
+		send(res, { userId: await zitadel.inviteMember(customer.externalId, email, admin) }, "Invitation sent");
 	});
 
 	return { router, isAgency, requireAgency };

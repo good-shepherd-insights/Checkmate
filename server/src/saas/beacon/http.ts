@@ -1,3 +1,4 @@
+import type { Response as ExpressResponse } from "express";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -26,3 +27,6 @@ export const callJson = async <T>(service: string, url: string, init: RequestIni
 	}
 	return (text ? JSON.parse(text) : null) as T;
 };
+
+// Checkmate's response shape; msg is shown to the person after a change, so it says what happened
+export const send = (res: ExpressResponse, data: unknown, msg = "OK") => res.json({ success: true, msg, data });
