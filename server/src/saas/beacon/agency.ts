@@ -85,6 +85,8 @@ export const createAgency = (
 	router.post("/agency/clients", requireAgency, requireAdmin, async (req, res) => {
 		const { name, email } = newCustomer.parse(req.body);
 		const own = (await home(req)) as Customer;
+		// checked first: the admin's invite would fail and leave an empty client
+		if (await zitadel.emailTaken(email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
 		const orgId = await zitadel.createOrg(name);
 		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId)).catch(async (error: unknown) => {
 			await zitadel.deleteOrg(orgId).catch(() => undefined); // unlinked, it would be an organization nobody sees

@@ -48,6 +48,8 @@ export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
 
 		// A new customer's organization. Link it before setUp, so a failed step there never leaves it unlinked
 		createOrg: async (name: string) => (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId,
+		emailTaken: async (email: string) =>
+			((await call<{ result?: unknown[] }>("/v2/users", { queries: [{ emailQuery: { emailAddress: email } }] })).result?.length ?? 0) > 0,
 		deleteOrg: (orgId: string) => call(`/v2/organizations/${orgId}`, undefined, undefined, "DELETE"),
 
 		/**
