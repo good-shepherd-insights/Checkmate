@@ -1,6 +1,6 @@
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { useSWRConfig } from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { setAuthState } from "@/Features/Auth/authSlice";
 import { useGet } from "@/Hooks/UseApi";
 import { post } from "@/Utils/ApiClient";
@@ -155,6 +155,20 @@ export const useGoogle = () => useGet<GoogleStatus>("/saas/google");
 export const useGoogleSite = (hostname: string | undefined, connected: boolean) =>
 	useGet<GoogleSite>(
 		hostname && connected ? `/saas/google/sites/${encodeURIComponent(hostname)}` : null
+	);
+
+// Whether Google has each page in its index; slow (one Google call per page), so asked apart from the rest
+export const useInspections = (hostname: string, paths: string[] | undefined) =>
+	useSWR(
+		paths?.length ? ["google-pages", hostname, ...paths] : null,
+		async () =>
+			(
+				await post<ApiResponse<Inspection[]>>(
+					`/saas/google/sites/${encodeURIComponent(hostname)}/pages`,
+					{ paths }
+				)
+			).data.data,
+		{ revalidateOnFocus: false }
 	);
 
 // The website monitor's incidents in a date range, newest first, through Checkmate's own route

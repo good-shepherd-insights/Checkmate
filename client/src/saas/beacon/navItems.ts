@@ -4,6 +4,7 @@ import {
 	Building2,
 	Ellipsis,
 	FileText,
+	Search,
 	House,
 	Settings,
 	Users,
@@ -11,8 +12,8 @@ import {
 } from "lucide-react";
 
 type Link = { to: string; label: string; icon: LucideIcon; end?: boolean };
-// phone: what the item becomes in a phone's tab bar, where there is room for fewer
-export type NavItem = Link & { phone?: Link };
+// phone: what the item becomes in a phone's tab bar, where there is room for fewer; false leaves it to More
+export type NavItem = Link & { phone?: Link | false };
 
 /**
  * The one list of Beacon's pages: a website's pages (Settings becomes More on a phone), or an agency's own.
@@ -31,6 +32,7 @@ export const navFor = (hostname: string | undefined, agencyHome: boolean): NavIt
 		{ to: `${site}/uptime`, label: "uptime", icon: Activity },
 		{ to: `${site}/pages`, label: "pages", icon: FileText },
 		{ to: `${site}/crawlers`, label: "crawlers", icon: Bot },
+		{ to: `${site}/google`, label: "google", icon: Search, phone: false },
 		{
 			to: `${site}/settings`,
 			label: "settings",

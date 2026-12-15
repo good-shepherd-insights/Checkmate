@@ -1,0 +1,265 @@
+import type { ReactNode } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import Button from "@mui/material/Button";
+import Container from "@mui/material/Container";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { LAYOUT } from "@/Utils/Theme/constants";
+import { formatNumber, formatPercentage, PLACEHOLDER } from "@/Utils/FormatUtils";
+import { useFormatDate } from "@/Hooks/useFormatDate";
+import { useDelete, useLazyGet } from "@/Hooks/UseApi";
+import { useIsAdmin } from "@/Hooks/useIsAdmin";
+import {
+	useGoogle,
+	useGoogleSite,
+	useInspections,
+	useSiteData,
+	type Renders,
+} from "@/saas/beacon/api";
+import { Card, DataTable, Grid, Kpi, Note, PageHead, Split } from "@/saas/beacon/ui";
+
+// saasErrors.googleLost (the refresh token stopped working) and googleNoProperty
+const LOST = 409;
+const NO_PROPERTY = 404;
+
+// Google Search Console for one website: searches, sitemaps and whether each page is indexed. Read only.
+export const Google = () => {
+	const { t } = useTranslation();
+	const formatDate = useFormatDate();
+	const isAdmin = useIsAdmin();
+	const { hostname = "" } = useParams();
+	const [search] = useSearchParams();
+	const { data: status, refetch } = useGoogle();
+	const connected = Boolean(status?.email);
+	const { data: site, error } = useGoogleSite(hostname, connected);
+	const { data: renders } = useSiteData<Renders>(site ? hostname : undefined, "/renders");
+	const { data: pages } = useInspections(
+		hostname,
+		renders?.pages.map((p) => p.path)
+	);
+	const { get } = useLazyGet<{ url: string }>();
+	const { deleteFn } = useDelete();
+	const connect = async () => {
+		const res = await get(`/saas/google/start?hostname=${encodeURIComponent(hostname)}`);
+		if (res?.data.url) window.location.assign(res.data.url);
+	};
+	const disconnect = async () => {
+		await deleteFn("/saas/google");
+		refetch();
+	};
+	const outcome = search.get("google");
+	const notice = outcome && outcome !== "connected" && (
+		<Note>
+			{t(`saas.beacon.google.${outcome === "cancelled" ? "cancelled" : "failed"}`)}
+		</Note>
+	);
+	const connectButton = (label: string) =>
+		isAdmin ? (
+			<Button
+				variant="contained"
+				onClick={connect}
+			>
+				{label}
+			</Button>
+		) : (
+			<Note>{t("saas.beacon.google.askAdmin")}</Note>
+		);
+
+	if (!status) return null;
+	if (!status.available)
+		return (
+			<>
+				<PageHead title={t("saas.beacon.google.title")} />
+				<Note>{t("saas.beacon.google.unavailable")}</Note>
+			</>
+		);
+	if (!connected)
+		return (
+			<Container
+				maxWidth="sm"
+				disableGutters
+			>
+				<Card>
+					<Typography variant="h1">{t("saas.beacon.google.connect")}</Typography>
+					<Typography variant="subtitle1">
+						{t("saas.beacon.google.connectLead")}
+					</Typography>
+					<Note>{t("saas.beacon.google.readOnly")}</Note>
+					{notice}
+					<Stack alignItems="flex-start">
+						{connectButton(t("saas.beacon.google.connect"))}
+					</Stack>
+				</Card>
+			</Container>
+		);
+
+	const head = (sub: string, actions?: ReactNode) => (
+		<PageHead
+			title={t("saas.beacon.google.title")}
+			sub={sub}
+			actions={actions}
+		/>
+	);
+	if (error?.response?.status === LOST)
+		return (
+			<>
+				{head(t("saas.beacon.google.lead"))}
+				<Card>
+					<Stack
+						direction={{ xs: "column", md: "row" }}
+						justifyContent="space-between"
+						alignItems={{ xs: "flex-start", md: "center" }}
+						gap={LAYOUT.MD}
+					>
+						<Typography>{t("saas.beacon.google.lost")}</Typography>
+						{connectButton(t("saas.beacon.google.connectAgain"))}
+					</Stack>
+				</Card>
+			</>
+		);
+
+	const disconnectButton = isAdmin && (
+		<Button
+			variant="outlined"
+			onClick={disconnect}
+		>
+			{t("saas.beacon.google.disconnect")}
+		</Button>
+	);
+	if (error)
+		return (
+			<>
+				{head(
+					t("saas.beacon.google.connectedAs", { email: status.email }),
+					disconnectButton
+				)}
+				<Note>
+					{t(
+						`saas.beacon.google.${error.response?.status === NO_PROPERTY ? "noProperty" : "failed"}`
+					)}
+				</Note>
+			</>
+		);
+
+	const totals = site?.totals;
+	return (
+		<>
+			{head(
+				t("saas.beacon.google.connectedAs", { email: status.email }),
+				disconnectButton
+			)}
+			{notice}
+			<Split wide>
+				<Card title={t("saas.beacon.google.search", { days: site?.days ?? "" })}>
+					<Grid>
+						<Kpi
+							label={t("saas.beacon.google.clicks")}
+							value={totals ? formatNumber(totals.clicks) : null}
+						/>
+						<Kpi
+							label={t("saas.beacon.google.impressions")}
+							value={totals ? formatNumber(totals.impressions) : null}
+						/>
+						<Kpi
+							label={t("saas.beacon.google.ctr")}
+							value={totals ? formatPercentage(totals.ctr) : null}
+						/>
+						<Kpi
+							label={t("saas.beacon.google.position")}
+							value={totals ? (totals.position?.toFixed(1) ?? PLACEHOLDER) : null}
+						/>
+					</Grid>
+					{site && !site.searches.length && (
+						<Note>{t("saas.beacon.google.noSearches")}</Note>
+					)}
+					<DataTable
+						rows={site?.searches ?? []}
+						rowKey={(r) => r.query}
+						columns={[
+							{ label: t("saas.beacon.google.topSearches"), cell: (r) => r.query },
+							{
+								label: t("saas.beacon.google.clicks"),
+								cell: (r) => formatNumber(r.clicks),
+								align: "right",
+							},
+							{
+								label: t("saas.beacon.google.impressions"),
+								cell: (r) => formatNumber(r.impressions),
+								align: "right",
+							},
+						]}
+					/>
+				</Card>
+				<Card title={t("saas.beacon.google.sitemaps")}>
+					{site && !site.sitemaps.length && (
+						<Note>{t("saas.beacon.google.noSitemaps")}</Note>
+					)}
+					<DataTable
+						rows={site?.sitemaps ?? []}
+						rowKey={(s) => s.path}
+						columns={[
+							{ label: t("saas.beacon.google.sitemap"), cell: (s) => s.path },
+							{
+								label: t("saas.beacon.google.lastRead"),
+								cell: (s) =>
+									s.pending
+										? t("saas.beacon.google.pending")
+										: s.lastRead
+											? formatDate(s.lastRead, "dateShort")
+											: PLACEHOLDER,
+							},
+							{
+								label: t("saas.beacon.google.errors"),
+								cell: (s) => formatNumber(s.errors),
+								align: "right",
+								phone: false,
+							},
+							{
+								label: t("saas.beacon.google.warnings"),
+								cell: (s) => formatNumber(s.warnings),
+								align: "right",
+								phone: false,
+							},
+						]}
+					/>
+				</Card>
+			</Split>
+			<Card title={t("saas.beacon.google.indexed")}>
+				{renders && !pages && <Note>{t("saas.beacon.google.checking")}</Note>}
+				<DataTable
+					rows={pages ?? []}
+					rowKey={(p) => p.path}
+					columns={[
+						{ label: t("saas.beacon.overview.page"), cell: (p) => p.path },
+						{
+							label: t("saas.beacon.google.inGoogle"),
+							cell: (p) => t(`saas.beacon.google.${p.verdict === "PASS" ? "yes" : "no"}`),
+						},
+						{
+							label: t("saas.beacon.google.status"),
+							cell: (p) => p.coverage ?? PLACEHOLDER,
+							phone: false,
+						},
+						{
+							label: t("saas.beacon.google.lastCrawl"),
+							cell: (p) =>
+								p.lastCrawl ? formatDate(p.lastCrawl, "dateShort") : PLACEHOLDER,
+							phone: false,
+						},
+						{
+							label: t("saas.beacon.google.crawledAs"),
+							cell: (p) =>
+								p.crawledAs
+									? t(`saas.beacon.google.as.${p.crawledAs}`, {
+											defaultValue: PLACEHOLDER,
+										})
+									: PLACEHOLDER,
+							phone: false,
+						},
+					]}
+				/>
+			</Card>
+		</>
+	);
+};

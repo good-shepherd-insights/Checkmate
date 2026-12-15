@@ -34,7 +34,8 @@ export const Nav = ({ items, phone }: { items: NavItem[]; phone?: boolean }) => 
 			})}
 		>
 			{items.map((item) => {
-				const link = (phone && item.phone) || item;
+				const link = phone && item.phone !== undefined ? item.phone : item;
+				if (!link) return null;
 				return (
 					<Box
 						key={link.to}

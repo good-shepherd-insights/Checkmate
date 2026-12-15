@@ -5,7 +5,11 @@ import type { RootState } from "@/Types/state";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { Shell } from "@/saas/beacon/Shell";
+import { Crawlers } from "@/saas/beacon/pages/Crawlers";
+import { Google } from "@/saas/beacon/pages/Google";
 import { Overview } from "@/saas/beacon/pages/Overview";
+import { Pages } from "@/saas/beacon/pages/Pages";
+import { Uptime } from "@/saas/beacon/pages/Uptime";
 import { Welcome } from "@/saas/beacon/pages/Welcome";
 
 // Pages anyone may open, signed in or not (sign-in, and public status pages)
@@ -63,10 +67,28 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							index
 							element={<Home />}
 						/>
-						<Route
-							path=":hostname"
-							element={<Overview />}
-						/>
+						<Route path=":hostname">
+							<Route
+								index
+								element={<Overview />}
+							/>
+							<Route
+								path="uptime"
+								element={<Uptime />}
+							/>
+							<Route
+								path="pages"
+								element={<Pages />}
+							/>
+							<Route
+								path="crawlers"
+								element={<Crawlers />}
+							/>
+							<Route
+								path="google"
+								element={<Google />}
+							/>
+						</Route>
 					</Route>
 					<Route
 						path="*"

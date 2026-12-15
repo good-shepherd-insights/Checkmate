@@ -1,3 +1,4 @@
+import { LAYOUT } from "@/Utils/Theme/constants";
 import { useMemo } from "react";
 import { createTheme, type Theme } from "@mui/material/styles";
 import { fontWeights, lightPalette } from "@/Utils/Theme/Palette";
@@ -88,6 +89,11 @@ const beaconTheme = createTheme(
 			MuiCssBaseline: { styleOverrides: { body: { fontFeatureSettings: '"tnum" 1' } } },
 			MuiContainer: {
 				styleOverrides: {
+					// MUI's gutters are 2 and 3 spacing units, meant for 8px spacing; Checkmate's unit is 2px
+					root: ({ theme }: { theme: Theme }) => ({
+						paddingInline: theme.spacing(LAYOUT.MD),
+						[theme.breakpoints.up("md")]: { paddingInline: theme.spacing(LAYOUT.XXL) },
+					}),
 					maxWidthLg: { "@media (min-width: 1200px)": { maxWidth: t.contentWidth } },
 				},
 			},
