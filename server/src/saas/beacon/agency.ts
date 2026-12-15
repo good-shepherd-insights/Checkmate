@@ -8,9 +8,8 @@ import type { ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
-import { send } from "@/saas/beacon/http.js";
+import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
-import { middlewareErrors } from "@/api/middleware/middleware.errors.js";
 
 const SERVICE_NAME = "beaconAgency";
 const CRAWLER_DAYS = 30;
@@ -36,12 +35,6 @@ export const createAgency = (
 	const isAgency = async (req: Request) => (await home(req))?.enabledFeatures.includes("agency") ?? false;
 	const requireAgency: RequestHandler = async (req, _res, next) =>
 		next((await isAgency(req)) ? undefined : new AppError(saasErrors.agencyOnly, { service: SERVICE_NAME }));
-	const requireAdmin: RequestHandler = (req, _res, next) =>
-		next(
-			req.user?.role?.includes("admin") || req.user?.role?.includes("superadmin")
-				? undefined
-				: new AppError(middlewareErrors.forbidden, { message: "Only an admin can do this", service: SERVICE_NAME })
-		);
 
 	// One client row: its websites, each with its monitor's state and 30 days of uptime and crawler visits, read live
 	const clientRow = async (client: Customer) => {

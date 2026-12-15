@@ -7,7 +7,7 @@ import Typography from "@mui/material/Typography";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import { TextField } from "@/Components/inputs";
 import { useDelete } from "@/Hooks/UseApi";
-import { useSites } from "@/saas/beacon/api";
+import { siteApi, useSites } from "@/saas/beacon/api";
 import { Narrow } from "@/saas/beacon/ui";
 
 // An agency takes a client website off Beacon, after typing its domain: its monitors go, the client stays
@@ -19,7 +19,7 @@ export const RemoveWebsite = () => {
 	const { deleteFn, loading } = useDelete();
 	const [typed, setTyped] = useState("");
 	const remove = async () => {
-		if (!(await deleteFn(`/saas/sites/${encodeURIComponent(hostname)}`))) return;
+		if (!(await deleteFn(siteApi(hostname)))) return;
 		await refetch();
 		navigate("/beacon", { replace: true });
 	};

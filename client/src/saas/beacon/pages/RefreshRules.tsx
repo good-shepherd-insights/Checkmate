@@ -8,7 +8,7 @@ import Stack from "@mui/material/Stack";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import { TextField } from "@/Components/inputs";
 import { usePatch } from "@/Hooks/UseApi";
-import { useSiteData, type BeaconSite } from "@/saas/beacon/api";
+import { siteApi, useSiteData, type BeaconSite } from "@/saas/beacon/api";
 import { Card, Note, PageHead, Row } from "@/saas/beacon/ui";
 
 type Rule = { prefix: string; hours: number };
@@ -59,7 +59,7 @@ export const RefreshRules = () => {
 		setRules(rules.map((r, j) => (i === j ? { ...r, ...rule } : r)));
 	const save = async () => {
 		const recache = { hours, rules: rules.filter((r) => r.prefix.startsWith("/")) };
-		if (await patch(`/saas/sites/${encodeURIComponent(hostname)}`, { recache }))
+		if (await patch(siteApi(hostname), { recache }))
 			navigate(`/beacon/${hostname}/tools`);
 	};
 

@@ -1,15 +1,11 @@
-import { Router, type Request, type RequestHandler } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
 import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
-import { send } from "@/saas/beacon/http.js";
-import { AppError } from "@/utils/AppError.js";
-import { middlewareErrors } from "@/api/middleware/middleware.errors.js";
-
-const SERVICE_NAME = "beaconSites";
+import { requireAdmin, send } from "@/saas/beacon/http.js";
 
 const hostParam = z.object({ hostname: z.string().min(1).max(253) });
 const daysQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
@@ -29,10 +25,6 @@ const settingsBody = z
 	})
 	.partial()
 	.strict();
-
-const isAdmin = (req: Request) => req.user?.role?.some((role) => role === "admin" || role === "superadmin") ?? false;
-export const requireAdmin: RequestHandler = (req, _res, next) =>
-	next(isAdmin(req) ? undefined : new AppError(middlewareErrors.forbidden, { message: "Only an admin can change this", service: SERVICE_NAME }));
 
 /**
  * The caller's websites, and Beacon for each one. A hostname is served only when the caller's team owns it

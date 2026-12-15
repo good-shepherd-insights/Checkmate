@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconConfig } from "@/saas/config.js";
 import { ownedHostname } from "@/saas/beacon/site.model.js";
-import { requireAdmin } from "@/saas/beacon/sites.js";
+import { requireAdmin } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
 import { send } from "@/saas/beacon/http.js";

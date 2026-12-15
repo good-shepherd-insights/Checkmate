@@ -9,6 +9,7 @@ import { formatNumber, formatPercentage, PLACEHOLDER } from "@/Utils/FormatUtils
 import { TextField } from "@/Components/inputs";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useClients, useSwitchTeam, type ClientRow } from "@/saas/beacon/api";
+import { useStatusWords } from "@/saas/beacon/status";
 import {
 	Card,
 	Chip,
@@ -18,18 +19,17 @@ import {
 	Note,
 	PageHead,
 	Segmented,
-	type Tone,
 } from "@/saas/beacon/ui";
 
 type Website = ClientRow["websites"][number];
 type Line = { client: ClientRow; site: Website | null };
-const TONE: Record<string, Tone> = { up: "up", down: "down" };
 
 // An agency's home: every client's websites, their uptime and crawler visits, and the way into each client's dashboard
 export const Clients = () => {
 	const { t } = useTranslation();
 	const isAdmin = useIsAdmin();
 	const switchTeam = useSwitchTeam();
+	const statusWords = useStatusWords();
 	const { data: clients } = useClients();
 	const [query, setQuery] = useState("");
 	const [attention, setAttention] = useState(false);
@@ -131,16 +131,17 @@ export const Clients = () => {
 						},
 						{
 							label: t("saas.beacon.clients.status"),
-							cell: (l) =>
-								l.site && (
-									<Chip tone={TONE[l.site.status ?? ""] ?? "quiet"}>
+							cell: (l) => {
+								if (!l.site) return null;
+								const state = statusWords(true, l.site.status);
+								return (
+									<Chip tone={state.tone}>
 										{l.site.status
-											? t(`saas.beacon.status.${l.site.status}Word`, {
-													defaultValue: t("saas.beacon.clients.waiting"),
-												})
+											? (state.word ?? t("saas.beacon.clients.waiting"))
 											: t("saas.beacon.clients.noMonitor")}
 									</Chip>
-								),
+								);
+							},
 						},
 						{
 							label: t("saas.beacon.clients.uptime"),

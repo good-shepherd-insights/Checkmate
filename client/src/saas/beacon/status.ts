@@ -3,35 +3,36 @@ import type { MonitorDetailsResponse, PageSpeedDetailsResponse } from "@/Types/M
 import type { CheckSnapshot } from "@/Types/Check";
 import type { Tone } from "@/saas/beacon/ui";
 
-// A website's state in words and a tone, from its Checkmate uptime monitor
+// A monitor's state as a tone; anything but up and down (paused, still waiting) is quiet
+const STATE_TONE: Partial<Record<string, Tone>> = { up: "up", down: "down" };
+export const statusTone = (status: string | null | undefined): Tone =>
+	STATE_TONE[status ?? ""] ?? "quiet";
+
+/**
+ * A website's state in words and a tone, from its Checkmate uptime monitor: text is the sentence, word the chip's
+ * label (null while there is no verdict yet). The Overview, Uptime and the agency's Clients list all use it.
+ */
+export const useStatusWords = () => {
+	const { t } = useTranslation();
+	return (hasMonitor: boolean, status: string | null | undefined) => {
+		if (!hasMonitor)
+			return {
+				tone: "quiet" as Tone,
+				text: t("saas.beacon.status.noMonitor"),
+				word: null,
+			};
+		const known = status === "up" || status === "down" || status === "paused";
+		return {
+			tone: statusTone(status),
+			text: t(`saas.beacon.status.${known ? status : "pending"}`),
+			word: known ? t(`saas.beacon.status.${status}Word`) : null,
+		};
+	};
+};
 export const useMonitorStatus = (
 	monitorId: string | null | undefined,
 	details: MonitorDetailsResponse | null
-) => {
-	const { t } = useTranslation();
-	const status = details?.monitorData.monitor.status;
-	if (!monitorId)
-		return { tone: "quiet" as Tone, text: t("saas.beacon.status.noMonitor"), word: null };
-	if (status === "up")
-		return {
-			tone: "up" as Tone,
-			text: t("saas.beacon.status.up"),
-			word: t("saas.beacon.status.upWord"),
-		};
-	if (status === "down")
-		return {
-			tone: "down" as Tone,
-			text: t("saas.beacon.status.down"),
-			word: t("saas.beacon.status.downWord"),
-		};
-	if (status === "paused")
-		return {
-			tone: "quiet" as Tone,
-			text: t("saas.beacon.status.paused"),
-			word: t("saas.beacon.status.pausedWord"),
-		};
-	return { tone: "quiet" as Tone, text: t("saas.beacon.status.pending"), word: null };
-};
+) => useStatusWords()(Boolean(monitorId), details?.monitorData.monitor.status);
 
 // Lighthouse's bands. Both lower ones need a look and share the attention colour; their shape tells them apart.
 export type Band = "good" | "needsWork" | "poor";
@@ -41,9 +42,10 @@ export const BAND_TONE: Record<Band, Tone> = {
 	poor: "attention",
 };
 
-// A category score out of 100
+// A category score out of 100: Good from 90, Needs improvement from 50
+export const SCORE = { good: 90, poor: 50 } as const;
 export const scoreBand = (score: number): Band =>
-	score >= 90 ? "good" : score >= 50 ? "needsWork" : "poor";
+	score >= SCORE.good ? "good" : score >= SCORE.poor ? "needsWork" : "poor";
 
 // Lighthouse's mobile thresholds for the lab metrics Checkmate keeps (numericValue: ms, CLS unitless)
 export const METRICS = {

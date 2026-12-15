@@ -18,7 +18,7 @@ jobs:
       - name: Compare with upstream
         run: |
           base=$(git merge-base HEAD FETCH_HEAD)
-          changed=$(git diff --name-only "$base" HEAD -- . ':!server/src/saas' ':!server/test/saas' ':!client/src/saas')
+          changed=$(git diff --name-only "$base" HEAD -- . ':!server/src/saas' ':!client/src/saas')
           allowed=$(grep -v '^#' .github/saas-upstream-allowlist.txt | grep -v '^$')
           outside=$(comm -23 <(echo "$changed" | grep -v '^$' | sort) <(echo "$allowed" | sort))
           if [ -n "$outside" ]; then

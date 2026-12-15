@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import { usePost } from "@/Hooks/UseApi";
+import { siteApi } from "@/saas/beacon/api";
 
 /**
  * Having Beacon fetch a website's pages fresh (admins only): some pages, every sitemap page, or the whole cache
@@ -11,7 +12,7 @@ export const useCacheActions = (hostname: string, onDone?: () => void) => {
 	const { t } = useTranslation();
 	const { post } = usePost();
 	const [busy, setBusy] = useState(false);
-	const base = `/saas/sites/${encodeURIComponent(hostname)}`;
+	const base = siteApi(hostname);
 	const act = async (path: string, body: object = {}) => {
 		setBusy(true);
 		await post(path, body);

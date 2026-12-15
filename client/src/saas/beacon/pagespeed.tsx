@@ -30,6 +30,7 @@ import {
 	latestOf,
 	METRICS,
 	metricBand,
+	SCORE,
 	scoreBand,
 	type Band,
 	type Metric,
@@ -44,7 +45,6 @@ import {
 	ThresholdBar,
 } from "@/saas/beacon/ui";
 
-const GOOD = 90;
 const TREND_HEIGHT = 72;
 const BANDS: Band[] = ["poor", "needsWork", "good"];
 
@@ -225,7 +225,7 @@ export const ScoreTrend = ({
 						domain={[0, 100]}
 					/>
 					<ReferenceLine
-						y={GOOD}
+						y={SCORE.good}
 						stroke={theme.palette.divider}
 						strokeDasharray="4 4"
 					/>

@@ -10,6 +10,7 @@ import { useLazyGet, usePatch } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { SwitchComponent } from "@/Components/inputs";
 import {
+	siteApi,
 	useSiteData,
 	useSiteHistory,
 	type AuditLog,
@@ -80,11 +81,11 @@ export const SiteTools = () => {
 	const base = `/beacon/${hostname}/tools`;
 
 	const runCheck = async () => {
-		const res = await get(`/saas/sites/${encodeURIComponent(hostname)}/check`);
+		const res = await get(siteApi(hostname, "/check"));
 		if (res) setCheck({ at: new Date(), result: res.data });
 	};
 	const setShield = async (shield: boolean) => {
-		if (await patch(`/saas/sites/${encodeURIComponent(hostname)}`, { shield })) refetch();
+		if (await patch(siteApi(hostname), { shield })) refetch();
 	};
 	const onOff = (on: boolean) => (
 		<Chip tone={on ? "up" : "quiet"}>{t(`saas.beacon.tools.${on ? "on" : "off"}`)}</Chip>

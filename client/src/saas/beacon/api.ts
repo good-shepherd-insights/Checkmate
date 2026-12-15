@@ -95,10 +95,13 @@ export const useSites = () =>
 		refreshInterval: (d) =>
 			d?.data?.some((s: Site) => s.state === "connecting") ? 10_000 : 0,
 	});
+// One website's route on the hosted server; every read and change of a site goes through it
+export const siteApi = (hostname: string, rest = "") =>
+	`/saas/sites/${encodeURIComponent(hostname)}${rest}`;
 export const useSiteData = <T>(
 	hostname: string | undefined,
-	view: "" | "/check" | "/renders" | `/crawlers?days=${number}`
-) => useGet<T>(hostname ? `/saas/sites/${encodeURIComponent(hostname)}${view}` : null);
+	view: "" | "/renders" | `/crawlers?days=${number}`
+) => useGet<T>(hostname ? siteApi(hostname, view) : null);
 
 // The site's uptime monitor, read through Checkmate's own route
 export const useMonitor = (monitorId: string | null | undefined, range: Range) =>
@@ -237,5 +240,5 @@ export type AuditLog = {
 const HISTORY_ROWS = 25;
 export const useSiteHistory = (hostname: string) =>
 	useGet<{ logs: AuditLog[]; count: number }>(
-		`/saas/audit-logs?rowsPerPage=${HISTORY_ROWS}&path=${encodeURIComponent(`/api/v1/saas/sites/${hostname}`)}`
+		`/saas/audit-logs?rowsPerPage=${HISTORY_ROWS}&path=${encodeURIComponent(`/api/v1${siteApi(hostname)}`)}`
 	);

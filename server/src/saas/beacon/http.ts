@@ -1,4 +1,5 @@
 import type { Response as ExpressResponse } from "express";
+import { isAllowed } from "@/api/middleware/isAllowed.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -30,3 +31,6 @@ export const callJson = async <T>(service: string, url: string, init: RequestIni
 
 // Checkmate's response shape; msg is shown to the person after a change, so it says what happened
 export const send = (res: ExpressResponse, data: unknown, msg = "OK") => res.json({ success: true, msg, data });
+
+// Changes on Beacon routes are for a team's admins (and the operator), as on Checkmate's own routes
+export const requireAdmin = isAllowed(["admin", "superadmin"]);
