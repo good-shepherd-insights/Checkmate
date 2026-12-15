@@ -63,7 +63,16 @@ export class OidcService implements IOidcService {
 
 	private config = (): Promise<client.Configuration> => {
 		const { issuer, clientId, clientSecret } = this.oidc();
-		this.configuration ??= this.discover(new URL(issuer), clientId, clientSecret).catch((error: unknown) => {
+		const url = new URL(issuer);
+		// plain http only for a provider on this machine (local development); anywhere else it must be https
+		const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+		this.configuration ??= this.discover(
+			url,
+			clientId,
+			clientSecret,
+			undefined,
+			loopback ? { execute: [client.allowInsecureRequests] } : undefined
+		).catch((error: unknown) => {
 			this.configuration = null; // retry discovery on the next sign-in
 			throw error;
 		});
