@@ -52,35 +52,37 @@ const OwnSite = () => {
 	);
 };
 
-// /beacon: the agency's clients, the first website, or the welcome when there is none yet
+// No dashboard until connect has made the team's first website: every page is the welcome, which opens connect
+const SiteGate = () => {
+	const { pathname } = useLocation();
+	const me = useMe().data;
+	const sites = useSites().data;
+	if (!me || !sites) return null;
+	const agencyHome = me.agency && !me.client; // an agency's own clients list needs no website
+	if (agencyHome || sites.length) return <Outlet />;
+	// one address for it, so no website's menu is drawn around it
+	return pathname === "/beacon" ? (
+		<Welcome />
+	) : (
+		<Navigate
+			to="/beacon"
+			replace
+		/>
+	);
+};
+
+// /beacon: the agency's clients, the first live website, or the list showing a website's setup
 const Home = () => {
 	const me = useMe().data;
-	const { data: sites, isLoading } = useSites();
-	if (!me || isLoading) return null;
-	if (me.agency && !me.client)
-		return (
-			<Navigate
-				to="/beacon/clients"
-				replace
-			/>
-		);
-	// A live website opens; one whose domain is in but still setting up shows on the list with its progress
-	const live = sites?.find((s) => s.state === "live");
-	if (live)
-		return (
-			<Navigate
-				to={`/beacon/${live.hostname}`}
-				replace
-			/>
-		);
-	if (sites?.length)
-		return (
-			<Navigate
-				to="/beacon/websites"
-				replace
-			/>
-		);
-	return <Welcome />;
+	const live = useSites().data?.find((s) => s.state === "live");
+	if (!me) return null;
+	const to = me.agency && !me.client ? "clients" : (live?.hostname ?? "websites");
+	return (
+		<Navigate
+			to={`/beacon/${to}`}
+			replace
+		/>
+	);
 };
 
 // An agency's pages; anyone else is sent home. The server refuses them their data regardless.
@@ -126,14 +128,69 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 						path="/beacon"
 						element={<Shell />}
 					>
-						<Route
-							index
-							element={<Home />}
-						/>
-						<Route
-							path="websites"
-							element={<Websites />}
-						/>
+						<Route element={<SiteGate />}>
+							<Route
+								index
+								element={<Home />}
+							/>
+							<Route
+								path="websites"
+								element={<Websites />}
+							/>
+							<Route
+								path="team"
+								element={agency(<Team />)}
+							/>
+							<Route
+								path=":hostname"
+								element={<OwnSite />}
+							>
+								<Route
+									index
+									element={<Overview />}
+								/>
+								<Route
+									path="uptime"
+									element={<Uptime />}
+								/>
+								<Route
+									path="pagespeed"
+									element={<PageSpeed />}
+								/>
+								<Route
+									path="pages"
+									element={<Pages />}
+								/>
+								<Route
+									path="crawlers"
+									element={<Crawlers />}
+								/>
+								<Route
+									path="google"
+									element={<Google />}
+								/>
+								<Route
+									path="settings"
+									element={<Settings />}
+								/>
+								<Route
+									path="more"
+									element={<More />}
+								/>
+								<Route
+									path="tools"
+									element={agency(<SiteTools />)}
+								/>
+								<Route
+									path="tools/rules"
+									element={agency(<RefreshRules />)}
+								/>
+								<Route
+									path="tools/remove"
+									element={agency(<RemoveWebsite />)}
+								/>
+							</Route>
+						</Route>
 						<Route
 							path="clients"
 							element={agency(<Clients />)}
@@ -142,59 +199,6 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							path="clients/add"
 							element={agency(<AddClient />)}
 						/>
-						<Route
-							path="team"
-							element={agency(<Team />)}
-						/>
-						<Route
-							path=":hostname"
-							element={<OwnSite />}
-						>
-							<Route
-								index
-								element={<Overview />}
-							/>
-							<Route
-								path="uptime"
-								element={<Uptime />}
-							/>
-							<Route
-								path="pagespeed"
-								element={<PageSpeed />}
-							/>
-							<Route
-								path="pages"
-								element={<Pages />}
-							/>
-							<Route
-								path="crawlers"
-								element={<Crawlers />}
-							/>
-							<Route
-								path="google"
-								element={<Google />}
-							/>
-							<Route
-								path="settings"
-								element={<Settings />}
-							/>
-							<Route
-								path="more"
-								element={<More />}
-							/>
-							<Route
-								path="tools"
-								element={agency(<SiteTools />)}
-							/>
-							<Route
-								path="tools/rules"
-								element={agency(<RefreshRules />)}
-							/>
-							<Route
-								path="tools/remove"
-								element={agency(<RemoveWebsite />)}
-							/>
-						</Route>
 					</Route>
 					<Route
 						path="*"
