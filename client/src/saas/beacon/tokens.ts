@@ -21,7 +21,7 @@ export const tokens = {
 	size: { title: 30, cardTitle: 18, number: 30, lead: 16, body: 14, note: 13 },
 	headingWeight: 700, // the serif headings and big numbers
 	control: 40, // height of buttons and pickers
-	contentWidth: 1280,
+	contentWidth: 1328, // 1280 of content, with the page gutters either side
 	shadow: "0 1px 2px rgba(22,20,15,.06), 0 4px 16px rgba(22,20,15,.05)",
 	serif: "'Source Serif 4', Georgia, serif",
 	sans: "Inter, system-ui, sans-serif",

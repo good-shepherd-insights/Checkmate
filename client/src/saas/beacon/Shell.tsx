@@ -15,6 +15,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Avatar from "@mui/material/Avatar";
 import ButtonBase from "@mui/material/ButtonBase";
+import Container from "@mui/material/Container";
 import Divider from "@mui/material/Divider";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -333,13 +334,12 @@ const Bar = ({ children }: { children: ReactNode }) => {
 			borderBottom={`1px solid ${theme.palette.divider}`}
 		>
 			<Stack
+				component={Container}
+				maxWidth="lg"
 				direction="row"
 				alignItems="center"
 				gap={{ xs: LAYOUT.SM, md: LAYOUT.XL }}
-				px={{ xs: LAYOUT.MD, md: LAYOUT.XXL }}
 				py={{ xs: LAYOUT.SM, md: LAYOUT.MD }}
-				maxWidth={theme.breakpoints.values.xl}
-				mx="auto"
 			>
 				{children}
 			</Stack>
@@ -423,18 +423,18 @@ export const Shell = () => {
 					<AccountMenu />
 				</Stack>
 			</Bar>
-			<Stack
+			<Container
 				component="main"
-				flex={1}
-				width="100%"
-				gap={LAYOUT.XL}
-				px={{ xs: LAYOUT.MD, md: LAYOUT.XXL }}
-				py={{ xs: LAYOUT.MD, md: LAYOUT.XXL }}
-				maxWidth={theme.breakpoints.values.xl}
-				mx="auto"
+				maxWidth="lg"
+				sx={{ flex: 1 }}
 			>
-				<Outlet />
-			</Stack>
+				<Stack
+					gap={LAYOUT.XL}
+					py={{ xs: LAYOUT.MD, md: LAYOUT.XXL }}
+				>
+					<Outlet />
+				</Stack>
+			</Container>
 			{tabs.length > 0 && (
 				<Stack
 					component="nav"

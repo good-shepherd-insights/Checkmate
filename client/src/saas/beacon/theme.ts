@@ -86,6 +86,11 @@ const beaconTheme = createTheme(
 		},
 		components: {
 			MuiCssBaseline: { styleOverrides: { body: { fontFeatureSettings: '"tnum" 1' } } },
+			MuiContainer: {
+				styleOverrides: {
+					maxWidthLg: { "@media (min-width: 1200px)": { maxWidth: t.contentWidth } },
+				},
+			},
 			MuiAvatar: {
 				styleOverrides: {
 					root: {
@@ -122,6 +127,11 @@ const beaconTheme = createTheme(
 						},
 					},
 					contained: { "&:hover": { boxShadow: "none" } },
+					text: {
+						color: t.ink,
+						minHeight: 0,
+						"&:hover": { backgroundColor: "transparent", textDecoration: "underline" },
+					},
 				},
 			},
 		},
