@@ -72,6 +72,7 @@ export const createAgency = (
 		const own = await home(req);
 		const viewing = homeTeamOf(req) !== String(req.user?.teamId) ? await runAsSystem(() => customers.findByTeam(String(req.user?.teamId))) : null;
 		send(res, {
+			homeTeamId: homeTeamOf(req),
 			name: own ? await zitadel.orgName(own.externalId) : null,
 			agency: own?.enabledFeatures.includes("agency") ?? false,
 			client: viewing ? { teamId: viewing.teamId, name: await zitadel.orgName(viewing.externalId) } : null,

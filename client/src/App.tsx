@@ -10,6 +10,8 @@ import AppLayout from "@/Components/layout/AppLayout";
 import type { RootState } from "@/Types/state";
 import { lightTheme, darkTheme } from "@/Utils/Theme/Theme";
 import { LAYOUT } from "@/Utils/Theme/constants";
+import { useSaasTheme } from "@/saas/beacon/theme";
+import { SaasRoutes } from "@/saas/beacon/Routes";
 
 const swrConfig = {
 	dedupingInterval: 5000,
@@ -23,7 +25,8 @@ const swrConfig = {
 
 function App() {
 	const mode = useSelector((state: RootState) => state.ui.mode);
-	const theme = mode === "light" ? lightTheme : darkTheme;
+	const theme = useSaasTheme(mode === "light" ? lightTheme : darkTheme);
+	if (!theme) return null;
 
 	return (
 		<SWRConfig value={swrConfig}>
@@ -45,7 +48,9 @@ function App() {
 					}}
 				/>
 				<AppLayout>
-					<Routes />
+					<SaasRoutes>
+						<Routes />
+					</SaasRoutes>
 				</AppLayout>
 				<ToastContainer
 					newestOnTop={true}

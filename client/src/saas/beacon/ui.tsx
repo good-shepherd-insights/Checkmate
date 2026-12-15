@@ -1,0 +1,404 @@
+import type { ReactNode } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
+import { fontWeights } from "@/Utils/Theme/Palette";
+import { useTheme, type Theme } from "@mui/material/styles";
+import { useTranslation } from "react-i18next";
+import { PLACEHOLDER } from "@/Utils/FormatUtils";
+import { BADGE_HEIGHT, LAYOUT, SPACING, STATUS_DOT_SIZE } from "@/Utils/Theme/constants";
+
+// Beacon's building blocks: one card, one KPI, one status chip, one table. Every screen is made of these and the
+// theme, on a phone too (the same components, laid out by breakpoint). Numbers in sx are theme spacing units.
+
+export const Card = ({
+	title,
+	aside,
+	children,
+}: {
+	title?: ReactNode;
+	aside?: ReactNode;
+	children?: ReactNode;
+}) => (
+	<Stack
+		component={Paper}
+		p={{ xs: LAYOUT.MD, md: LAYOUT.XL }}
+		gap={LAYOUT.SM}
+		minWidth={0}
+	>
+		{(title || aside) && (
+			<Stack
+				direction="row"
+				justifyContent="space-between"
+				alignItems="baseline"
+				gap={LAYOUT.SM}
+			>
+				{title && <Typography variant="h2">{title}</Typography>}
+				{aside}
+			</Stack>
+		)}
+		{children}
+	</Stack>
+);
+
+export const PageHead = ({
+	title,
+	sub,
+	actions,
+}: {
+	title: ReactNode;
+	sub?: ReactNode;
+	actions?: ReactNode;
+}) => (
+	<Stack
+		direction="row"
+		flexWrap="wrap"
+		justifyContent="space-between"
+		alignItems="flex-end"
+		gap={LAYOUT.MD}
+	>
+		<Stack
+			gap={LAYOUT.XS}
+			minWidth={0}
+		>
+			<Typography
+				variant="h1"
+				sx={{ overflowWrap: "anywhere" }}
+			>
+				{title}
+			</Typography>
+			{sub && (
+				<Typography
+					variant="subtitle1"
+					component="div"
+					display="flex"
+					alignItems="center"
+					gap={LAYOUT.XS}
+				>
+					{sub}
+				</Typography>
+			)}
+		</Stack>
+		{actions && (
+			<Stack
+				direction="row"
+				flexWrap="wrap"
+				gap={LAYOUT.XS}
+			>
+				{actions}
+			</Stack>
+		)}
+	</Stack>
+);
+
+// Columns that fit: four KPIs across on a desktop, two on a phone
+export const Grid = ({
+	columns = 4,
+	children,
+}: {
+	columns?: 1 | 2 | 3 | 4;
+	children: ReactNode;
+}) => (
+	<Box
+		display="grid"
+		gap={LAYOUT.MD}
+		gridTemplateColumns={{
+			xs: columns === 1 ? "1fr" : "repeat(2, minmax(0, 1fr))",
+			md: `repeat(${columns}, minmax(0, 1fr))`,
+		}}
+	>
+		{children}
+	</Box>
+);
+
+// Two cards side by side on a desktop (the first wider), stacked on a phone
+export const Split = ({
+	wide = false,
+	children,
+}: {
+	wide?: boolean;
+	children: ReactNode;
+}) => (
+	<Box
+		display="grid"
+		gap={LAYOUT.MD}
+		gridTemplateColumns={{
+			xs: "minmax(0, 1fr)",
+			md: wide ? "minmax(0, 2.4fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+		}}
+	>
+		{children}
+	</Box>
+);
+
+export const Kpi = ({
+	label,
+	value,
+	note,
+}: {
+	label: string;
+	value: ReactNode;
+	note?: string;
+}) => (
+	<Stack
+		component={Paper}
+		p={{ xs: LAYOUT.MD, md: LAYOUT.LG }}
+		gap={LAYOUT.XS}
+	>
+		<Typography variant="body2">{label}</Typography>
+		<Typography variant="h3">{value ?? PLACEHOLDER}</Typography>
+		{note && <Typography variant="body2">{note}</Typography>}
+	</Stack>
+);
+
+export type Tone = "up" | "down" | "quiet";
+const toneOf = (theme: Theme, tone: Tone) =>
+	theme.palette.signal[tone === "up" ? "success" : tone === "down" ? "error" : "neutral"];
+
+// Status is never colour alone: always the word, and a dot
+export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) => {
+	const theme = useTheme();
+	const c = toneOf(theme, tone);
+	return (
+		<Box
+			component="span"
+			display="inline-flex"
+			alignItems="center"
+			gap={LAYOUT.XXS}
+			px={LAYOUT.XS}
+			py={SPACING.SM}
+			borderRadius={`${theme.shape.borderRadius}px`}
+			bgcolor={c.bg}
+			color={c.text}
+			fontWeight={fontWeights.medium}
+			whiteSpace="nowrap"
+			fontSize={theme.typography.body2.fontSize}
+		>
+			<Dot tone={tone} />
+			{children}
+		</Box>
+	);
+};
+
+// A status dot in a tone's colour, or a chart series' colour (a legend)
+export const Dot = ({ tone, colour }: { tone?: Tone; colour?: string }) => {
+	const theme = useTheme();
+	return (
+		<Box
+			component="span"
+			width={STATUS_DOT_SIZE}
+			height={STATUS_DOT_SIZE}
+			borderRadius="50%"
+			bgcolor={colour ?? toneOf(theme, tone ?? "quiet").mark}
+			flex="none"
+		/>
+	);
+};
+
+export const RANGES = [
+	{ days: 7, key: "days7", checkmate: "week" },
+	{ days: 30, key: "days30", checkmate: "month" },
+	{ days: 365, key: "year", checkmate: "year" },
+] as const;
+export type Range = (typeof RANGES)[number];
+
+export const RangePicker = ({
+	value,
+	onChange,
+}: {
+	value: Range;
+	onChange: (r: Range) => void;
+}) => {
+	const { t } = useTranslation();
+	return (
+		<Box
+			display="grid"
+			gridTemplateColumns="repeat(3, 1fr)"
+			gap={LAYOUT.XS}
+			role="group"
+			aria-label={t("saas.beacon.range.label")}
+			width={{ xs: "100%", md: "auto" }}
+		>
+			{RANGES.map((r) => (
+				<Button
+					key={r.days}
+					variant="outlined"
+					aria-pressed={r === value}
+					onClick={() => onChange(r)}
+				>
+					{t(`saas.beacon.range.${r.key}`)}
+				</Button>
+			))}
+		</Box>
+	);
+};
+
+// A column: phone: false leaves it out on a phone, where the table keeps only what fits
+export type Column<R> = {
+	label: string;
+	cell: (row: R) => ReactNode;
+	align?: "right";
+	phone?: boolean;
+};
+
+export const DataTable = <R,>({
+	columns,
+	rows,
+	rowKey,
+}: {
+	columns: Column<R>[];
+	rows: R[];
+	rowKey: (row: R) => string;
+}) => {
+	const theme = useTheme();
+	const display = (c: Column<R>) =>
+		c.phone === false ? { xs: "none", md: "table-cell" } : undefined;
+	return (
+		<Box overflow="auto">
+			<Table
+				size="small"
+				sx={{
+					"& th": {
+						color: theme.palette.text.secondary,
+						fontWeight: fontWeights.medium,
+						borderBottom: `1px solid ${theme.palette.text.primary}`,
+						whiteSpace: "nowrap",
+					},
+					"& td": {
+						borderBottom: `1px solid ${theme.palette.neutral.rowDivider}`,
+						py: LAYOUT.XS_PLUS,
+					},
+					"& tr:last-of-type td": { borderBottom: "none" },
+				}}
+			>
+				<TableHead>
+					<TableRow>
+						{columns.map((c) => (
+							<TableCell
+								key={c.label}
+								align={c.align}
+								sx={{ display: display(c) }}
+							>
+								{c.label}
+							</TableCell>
+						))}
+					</TableRow>
+				</TableHead>
+				<TableBody>
+					{rows.map((row) => (
+						<TableRow key={rowKey(row)}>
+							{columns.map((c) => (
+								<TableCell
+									key={c.label}
+									align={c.align}
+									sx={{ display: display(c) }}
+								>
+									{c.cell(row)}
+								</TableCell>
+							))}
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</Box>
+	);
+};
+
+// A checklist row: done, in progress or not yet
+export const Step = ({
+	state,
+	title,
+	note,
+}: {
+	state: "done" | "now" | "todo";
+	title: string;
+	note?: ReactNode;
+}) => {
+	const theme = useTheme();
+	const { t } = useTranslation();
+	const look =
+		state === "done"
+			? { bgcolor: theme.palette.success.main, color: theme.palette.success.contrastText }
+			: state === "now"
+				? {
+						border: `2px solid ${theme.palette.signal.info.mark}`,
+						color: theme.palette.signal.info.mark,
+					}
+				: { bgcolor: theme.palette.secondary.main, color: theme.palette.text.secondary };
+	return (
+		<Stack
+			direction="row"
+			gap={LAYOUT.SM}
+			alignItems="flex-start"
+		>
+			<Box
+				aria-label={t(`saas.beacon.step.${state}`)}
+				role="img"
+				width={BADGE_HEIGHT}
+				height={BADGE_HEIGHT}
+				flex="none"
+				borderRadius="50%"
+				display="flex"
+				alignItems="center"
+				justifyContent="center"
+				{...look}
+			>
+				✓
+			</Box>
+			<Stack gap={SPACING.SM}>
+				<Typography fontWeight={fontWeights.semibold}>{title}</Typography>
+				{note && <Typography variant="body2">{note}</Typography>}
+			</Stack>
+		</Stack>
+	);
+};
+
+// A settings or menu row: what it is on the left, its control on the right
+export const Row = ({
+	title,
+	note,
+	children,
+}: {
+	title: string;
+	note?: ReactNode;
+	children?: ReactNode;
+}) => {
+	const theme = useTheme();
+	return (
+		<Stack
+			direction="row"
+			alignItems="center"
+			justifyContent="space-between"
+			gap={LAYOUT.MD}
+			py={LAYOUT.SM}
+			borderBottom={`1px solid ${theme.palette.divider}`}
+		>
+			<Stack
+				gap={SPACING.SM}
+				minWidth={0}
+			>
+				<Typography fontWeight={fontWeights.medium}>{title}</Typography>
+				{note && (
+					<Typography
+						variant="body2"
+						sx={{ overflowWrap: "anywhere" }}
+					>
+						{note}
+					</Typography>
+				)}
+			</Stack>
+			{children}
+		</Stack>
+	);
+};
+
+export const Note = ({ children }: { children: ReactNode }) => (
+	<Typography variant="body2">{children}</Typography>
+);

@@ -16,6 +16,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `client/src/Pages/CreateMonitor/index.tsx`        | `useHiddenMonitorTypes()` filters paid types the team has not switched on                                                                  |
 | `client/src/Components/sidebar/index.tsx`         | `useHiddenSections()` hides paid sections and, for customers, the installation's logs                                                      |
 | `client/src/Pages/Dashboard/index.tsx`            | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                  |
+| `client/src/App.tsx`                              | `useSaasTheme()` gives every screen style C in hosted mode; `<SaasRoutes>` adds `/beacon` around upstream's routes and sends customers there |
 
 ## What it does
 
@@ -26,6 +27,7 @@ These are the only upstream files this mode touches; the client's own code lives
 - **Operator-only routes**: connect, diagnostics, queue, logs, and settings changes are for the superadmin only, never a customer's admin.
 - **Paid monitor types** (`customers/`): `hardware`, `docker` and `heartbeat` are refused at the model for a customer's team until switched on. A team with no customer (the operator's own) is unrestricted.
 - **Per-team rate limit**: all of a team's users and API keys together.
+- **Beacon dashboard** (`beacon/`, `client/src/saas/beacon`): a customer's websites (Beacon), adding one (connect), agencies and their clients (Zitadel). Which websites a team owns lives in `saas_sites`; every call that reaches Beacon goes through it.
 - **Audit log** (`audit/`): sign-ins, failed password sign-ins and every change a team's users or keys make, kept 365 days in `saas_audit_logs`.
 
 ## Settings

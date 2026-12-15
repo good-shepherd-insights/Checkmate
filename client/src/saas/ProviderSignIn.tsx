@@ -52,7 +52,7 @@ export const ProviderSignIn = () => {
 			dispatch(
 				setAuthState({ success: true, msg: "", data: { token, user: userOf(token) } })
 			);
-			navigate("/dashboard", { replace: true });
+			navigate("/beacon", { replace: true });
 		} catch {
 			navigate("/login?signInError=401", { replace: true });
 		}
