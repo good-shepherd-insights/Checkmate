@@ -8,5 +8,6 @@ server/package-lock.json
 client/src/Pages/Auth/Login/index.tsx
 client/src/Pages/CreateMonitor/index.tsx
 client/src/Components/sidebar/index.tsx
+client/src/Pages/Dashboard/index.tsx
 .github/saas-upstream-allowlist.txt
 .github/workflows/check-saas-footprint.yml

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { useGet } from "@/Hooks/UseApi";
+import { adminDashboardCardKeys } from "@/Types/Dashboard";
 
 interface Features {
 	paidMonitorTypes: string[];
@@ -35,7 +36,8 @@ const SECTION_TYPE: Record<string, string> = {
 	docker: "docker",
 };
 
-// Sidebar paths to hide: sections of paid types not switched on, and the installation's logs (operator only in hosted mode)
+// Sidebar paths and dashboard cards to hide: sections of paid types not switched on, and, for customers, the
+// installation's own logs, queue and diagnostics (operator only in hosted mode)
 export const useHiddenSections = (): Set<string> => {
 	const data = useFeatures();
 	const hiddenTypes = useHiddenMonitorTypes();
@@ -46,7 +48,7 @@ export const useHiddenSections = (): Set<string> => {
 		const paths = Object.keys(SECTION_TYPE).filter((path) =>
 			hiddenTypes.has(SECTION_TYPE[path] ?? "")
 		);
-		if (data && !superadmin) paths.push("logs");
+		if (data && !superadmin) paths.push("logs", ...adminDashboardCardKeys);
 		return new Set(paths);
 	}, [data, hiddenTypes, superadmin]);
 };
