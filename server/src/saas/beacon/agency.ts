@@ -29,7 +29,7 @@ export const createAgency = (
 	customers: CustomersRepository,
 	zitadel: ZitadelClient,
 	beacon: BeaconClient,
-	services: Pick<ApiServices, "monitorService" | "settingsService" | "userService">
+	services: Pick<ApiServices, "monitorService" | "settingsService" | "userService" | "logger">
 ) => {
 	const home = (req: Request): Promise<Customer | null> => runAsSystem(() => customers.findByTeam(homeTeamOf(req)));
 	const isAgency = async (req: Request) => (await home(req))?.enabledFeatures.includes("agency") ?? false;
@@ -87,8 +87,16 @@ export const createAgency = (
 		const own = (await home(req)) as Customer;
 		const orgId = await zitadel.createOrg(name);
 		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId));
-		await zitadel.setUp(orgId, name, email);
-		send(res, { teamId: client.teamId, name }, "Client added. Their admin gets an email to sign in.");
+		// The client is linked now: a failed setup step must not look like "not added", or a retry makes a second one
+		const ready = await zitadel.setUp(orgId, name, email).then(
+			() => true,
+			(error: unknown) => (services.logger.warn({ err: error, orgId }, "Setting up a new client failed"), false)
+		);
+		send(
+			res,
+			{ teamId: client.teamId, name },
+			ready ? "Client added. Their admin gets an email to sign in." : "Client added, but their admin's invitation failed. Invite them from Team."
+		);
 	});
 
 	/**
