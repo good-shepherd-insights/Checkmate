@@ -1,5 +1,5 @@
 import type { ApiServices } from "@/config/services.api.js";
-import type { BeaconConfig } from "@/saas/config.js";
+import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { callJson } from "@/saas/beacon/http.js";
 import { ConnectSessionModel, SiteModel } from "@/saas/beacon/site.model.js";
@@ -21,7 +21,7 @@ type DnsRecord = { type: string; content: string };
  * domain.live until it gets a 2xx, and a step already done is skipped.
  */
 export const createSetup = (
-	config: Pick<BeaconConfig, "connect" | "cloudflareDnsToken">,
+	config: Pick<SaasConfig, "connect" | "cloudflareDnsToken">,
 	beacon: BeaconClient,
 	services: Pick<ApiServices, "monitorService" | "notificationsRepository" | "usersRepository" | "logger">,
 	returnUrl: () => string

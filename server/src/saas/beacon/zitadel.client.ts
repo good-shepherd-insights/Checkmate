@@ -1,4 +1,4 @@
-import type { BeaconConfig } from "@/saas/config.js";
+import type { SaasConfig } from "@/saas/config.js";
 import { callJson } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
@@ -13,7 +13,7 @@ type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string 
  * Zitadel owns every customer (an organization), its people and their roles; the dashboard keeps none of it.
  * Its token is a service user that may create organizations and grant the Checkmate project to them.
  */
-export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
+export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 	const call = <T>(path: string, body?: unknown, orgId?: string, method = body === undefined ? "GET" : "POST") => {
 		if (!config) throw new AppError(saasErrors.notConfigured, { message: "Zitadel is not set up", service: "zitadel" });
 		return callJson<T>("Zitadel", `${config.url}${path}`, {

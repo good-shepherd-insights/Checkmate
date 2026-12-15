@@ -20,12 +20,8 @@ export const createSignInGuard = (usersRepository: IUsersRepository, identities:
 		if (providerOnly || (user && (await identities.isLinked(user.id)))) throw new AppError(saasErrors.signInWithProvider, { service: SERVICE_NAME });
 	};
 
-	const passwordSignIn: RequestHandler = async (req, _res, next) => {
-		await refuseProviderAccount(await findUser(req.body?.email));
-		next();
-	};
-
-	const recovery: RequestHandler = async (req, _res, next) => {
+	// Password sign-in and password recovery
+	const password: RequestHandler = async (req, _res, next) => {
 		await refuseProviderAccount(await findUser(req.body?.email));
 		next();
 	};
@@ -36,5 +32,5 @@ export const createSignInGuard = (usersRepository: IUsersRepository, identities:
 		next();
 	};
 
-	return { passwordSignIn, recovery, register };
+	return { password, register };
 };

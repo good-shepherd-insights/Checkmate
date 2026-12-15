@@ -3,7 +3,7 @@ import * as client from "openid-client";
 import { Schema, model, type Types } from "mongoose";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
-import type { BeaconConfig } from "@/saas/config.js";
+import type { SaasConfig } from "@/saas/config.js";
 import { ownedHostname } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
@@ -50,7 +50,7 @@ type Inspection = { path: string; verdict: string | null; coverage: string | nul
  * Google Search Console, read only, for a team's websites. The customer connects their own Google account once
  * (OAuth, offline access); the refresh token is kept encrypted and nothing is ever written to their account.
  */
-export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiServices, "encryptionService" | "settingsService">) => {
+export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiServices, "encryptionService" | "settingsService">) => {
 	const crypto = services.encryptionService;
 	const required = () => {
 		if (!config || !crypto.isConfigured())

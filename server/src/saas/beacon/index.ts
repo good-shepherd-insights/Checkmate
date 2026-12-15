@@ -1,4 +1,4 @@
-import { Router, type Application, type RequestHandler } from "express";
+import { Router, type Application } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
@@ -35,7 +35,7 @@ export const mountBeacon = (
 	services: ApiServices,
 	auth: AuthMiddlewareLookup,
 	customers: CustomersRepository,
-	operatorOnly: RequestHandler | null
+	operator: Router | null // the operator API's router, its token already checked
 ) => {
 	const beacon = createBeaconClient(config.beacon);
 	const zitadel = createZitadelClient(config.zitadel);
@@ -55,9 +55,7 @@ export const mountBeacon = (
 	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, setup, agency, services));
 	app.use("/api/v1/saas", Router().use(["/me", "/agency", "/team"], auth.jwt), agency.router);
 
-	if (!operatorOnly) return;
-	const operator = Router();
-	operator.use(operatorOnly);
+	if (!operator) return;
 	// Link a website already on Beacon to a customer (one added before the dashboard existed)
 	operator.post("/sites", async (req, res) => {
 		const { externalId, hostname, monitorId, pagespeedMonitorId } = linkSiteBody.parse(req.body);
@@ -90,5 +88,4 @@ export const mountBeacon = (
 		const customer = await runAsSystem(() => customers.setAgency(String(req.params.externalId), agencyExternalId));
 		res.json({ success: true, msg: "Agency linked", data: customer });
 	});
-	app.use("/api/v1/saas/operator", operator);
 };

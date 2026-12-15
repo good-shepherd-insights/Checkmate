@@ -1,4 +1,4 @@
-import type { BeaconConfig } from "@/saas/config.js";
+import type { SaasConfig } from "@/saas/config.js";
 import { callJson } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
@@ -7,7 +7,7 @@ import { AppError } from "@/utils/AppError.js";
  * Beacon's API (Server only: the token never reaches a browser). Every method takes a hostname the caller
  * has already been checked to own, so the dashboard can only ever read or change its own customers' sites.
  */
-export const createBeaconClient = (config: BeaconConfig["beacon"]) => {
+export const createBeaconClient = (config: SaasConfig["beacon"]) => {
 	const call = <T>(path: string, init: RequestInit = {}) => {
 		if (!config) throw new AppError(saasErrors.notConfigured, { message: "Beacon is not set up", service: "beacon" });
 		return callJson<T>("Beacon", `${config.url}${path}`, { ...init, token: config.token });

@@ -40,35 +40,7 @@ const saasEnvSchema = z
 		path: ["OIDC_ISSUER"],
 	});
 
-export type OidcConfig = {
-	issuer: string;
-	clientId: string;
-	clientSecret?: string;
-	redirectUri: string;
-	tenantClaim: string;
-	roleClaim?: string;
-	adminRole: string;
-	operatorSubjects: string[];
-	postLogoutRedirectUri?: string;
-	scopes: string;
-};
-
-export type BeaconConfig = {
-	beacon: { url: string; token: string } | null;
-	connect: { url: string; apiKey: string } | null;
-	cloudflareDnsToken: string | null;
-	zitadel: { url: string; token: string; projectId: string } | null;
-	google: { clientId: string; clientSecret: string; redirectUri: string } | null;
-};
-
-export type SaasConfig = BeaconConfig & {
-	enabled: boolean;
-	teamApiLimitPerMinute: number;
-	operatorToken: string | null;
-	oidc: OidcConfig | null;
-};
-
-export const parseSaasConfig = (env: Record<string, string | undefined>): SaasConfig => {
+export const parseSaasConfig = (env: Record<string, string | undefined>) => {
 	const parsed = saasEnvSchema.parse(env);
 	return {
 		enabled: parsed.SAAS_ENABLED,
@@ -104,6 +76,10 @@ export const parseSaasConfig = (env: Record<string, string | undefined>): SaasCo
 				: null,
 	};
 };
+
+// The types come from what the parse returns, so they can't drift from it
+export type SaasConfig = ReturnType<typeof parseSaasConfig>;
+export type OidcConfig = NonNullable<SaasConfig["oidc"]>;
 
 // Read once, after dotenv has loaded .env (index.ts imports dotenv first)
 export const saasConfig: SaasConfig = parseSaasConfig(process.env);

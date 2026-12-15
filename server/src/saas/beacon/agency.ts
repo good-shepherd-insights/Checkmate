@@ -124,17 +124,16 @@ export const createAgency = (
 	});
 
 	// The caller's own organization's people (the client's, while viewing a client)
-	router.get("/team/members", async (req, res) => {
+	const teamOrg = async (req: Request) => {
 		const customer = await runAsSystem(() => customers.findByTeam(String(req.user?.teamId)));
 		if (!customer) throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
-		send(res, await zitadel.members(customer.externalId));
-	});
+		return customer.externalId;
+	};
+	router.get("/team/members", async (req, res) => send(res, await zitadel.members(await teamOrg(req))));
 
 	router.post("/team/members", requireAdmin, async (req, res) => {
 		const { email, admin } = newMember.parse(req.body);
-		const customer = await runAsSystem(() => customers.findByTeam(String(req.user?.teamId)));
-		if (!customer) throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
-		send(res, { userId: await zitadel.inviteMember(customer.externalId, email, admin) }, "Invitation sent");
+		send(res, { userId: await zitadel.inviteMember(await teamOrg(req), email, admin) }, "Invitation sent");
 	});
 
 	return { router, isAgency, requireAgency };

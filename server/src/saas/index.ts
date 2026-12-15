@@ -16,7 +16,7 @@ import { auditLogRoutes } from "@/saas/audit/audit-log.routes.js";
 import { createAuditChanges } from "@/saas/audit/auditChanges.js";
 import { saasConfig } from "@/saas/config.js";
 import { CustomersRepository } from "@/saas/customers/customer.repository.js";
-import { createFeaturesHandler, createOperatorRouter, requireOperatorToken } from "@/saas/customers/customer.routes.js";
+import { createFeaturesHandler, createOperatorRouter } from "@/saas/customers/customer.routes.js";
 import { mountBeacon } from "@/saas/beacon/index.js";
 import { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
 import OidcController from "@/saas/oidc/oidc.controller.js";
@@ -66,8 +66,8 @@ export const saas = {
 
 		// Only the website actions the Change history card shows are recorded: cache, refresh, settings, removal
 		app.use("/api/v1/saas/sites", createAuditChanges(auditLogService));
-		app.post("/api/v1/auth/login", signInGuard.passwordSignIn);
-		app.post("/api/v1/auth/recovery/request", signInGuard.recovery);
+		app.post("/api/v1/auth/login", signInGuard.password);
+		app.post("/api/v1/auth/recovery/request", signInGuard.password);
 		app.post("/api/v1/auth/register", signInGuard.register);
 		app.use(
 			"/api/v1/auth/oidc",
@@ -81,7 +81,8 @@ export const saas = {
 		app.use("/api/v1/saas", team);
 		// mounted at its table's prefix, as config/routes.ts does: buildRouter adds only the route paths
 		app.use(`/api/v1/saas${auditLogRoutes.prefix}`, buildRouter(auditLogRoutes, new AuditLogController(auditLogService), auth));
-		if (saasConfig.operatorToken) app.use("/api/v1/saas/operator", createOperatorRouter(customers, saasConfig.operatorToken));
-		mountBeacon(app, saasConfig, services, auth, customers, saasConfig.operatorToken ? requireOperatorToken(saasConfig.operatorToken) : null);
+		const operator = saasConfig.operatorToken ? createOperatorRouter(customers, saasConfig.operatorToken) : null;
+		if (operator) app.use("/api/v1/saas/operator", operator);
+		mountBeacon(app, saasConfig, services, auth, customers, operator);
 	},
 };
