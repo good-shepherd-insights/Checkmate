@@ -1,3 +1,4 @@
+import { DataTable } from "@/Components/design-elements";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
@@ -9,7 +10,7 @@ import { RadioInput, TextField } from "@/Components/inputs";
 import { usePost } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useMembers } from "@/saas/beacon/api";
-import { Card, DataTable } from "@/saas/beacon/ui";
+import { Card } from "@/saas/beacon/ui";
 
 // One email field and its button: changing the alert address and inviting someone both use it
 export const EmailForm = ({
@@ -126,18 +127,25 @@ export const TeamCard = ({
 				</EmailForm>
 			)}
 			<DataTable
-				rows={members ?? []}
-				rowKey={(m) => m.userId}
-				columns={[
-					{ label: t("saas.beacon.settings.name"), cell: (m) => m.name },
+				data={(members ?? []).map((m) => ({ ...m, id: m.userId }))}
+				headers={[
 					{
-						label: t("saas.beacon.settings.email"),
-						cell: (m) => m.email,
-						phone: false,
+						align: "left",
+						id: "name",
+						content: t("saas.beacon.settings.name"),
+						render: (m) => m.name,
 					},
 					{
-						label: t("saas.beacon.settings.role"),
-						cell: (m) => t(`saas.beacon.settings.${m.admin ? "admin" : "member"}`),
+						align: "left",
+						id: "email",
+						content: t("saas.beacon.settings.email"),
+						render: (m) => m.email,
+					},
+					{
+						align: "left",
+						id: "role",
+						content: t("saas.beacon.settings.role"),
+						render: (m) => t(`saas.beacon.settings.${m.admin ? "admin" : "member"}`),
 					},
 				]}
 			/>

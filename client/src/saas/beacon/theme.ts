@@ -116,6 +116,24 @@ const beaconTheme = createTheme(
 				},
 			},
 			MuiPaper: { styleOverrides: { root: { border: "none", boxShadow: t.shadow } } },
+			// Checkmate's table hides overflow; wide tables scroll sideways instead of cutting columns
+			MuiTableContainer: { styleOverrides: { root: { "&&": { overflowX: "auto" } } } },
+			MuiTable: {
+				styleOverrides: {
+					// Checkmate's table styles its cells in sx; the extra class outranks that, so tables read as style C
+					root: {
+						"& th.MuiTableCell-head": {
+							backgroundColor: t.paper,
+							color: t.muted,
+							textTransform: "none",
+							letterSpacing: "normal",
+							fontSize: t.size.note,
+							borderBottom: `1px solid ${t.ink}`,
+						},
+						"& td.MuiTableCell-body": { color: t.ink, fontSize: t.size.body },
+					},
+				},
+			},
 			MuiButton: {
 				styleOverrides: {
 					root: {

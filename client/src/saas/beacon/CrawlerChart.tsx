@@ -7,7 +7,7 @@ import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { useFormatDate } from "@/Hooks/useFormatDate";
 import { formatNumber } from "@/Utils/FormatUtils";
 import type { Crawlers } from "@/saas/beacon/api";
-import { Dot } from "@/saas/beacon/ui";
+import { Dot } from "@/Components/design-elements";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import { dateAxis } from "@/saas/beacon/chartAxis";
 
@@ -51,7 +51,10 @@ export const CrawlerChart = ({
 						alignItems="center"
 						gap={LAYOUT.XXS}
 					>
-						<Dot colour={colour(i)} />
+						<Dot
+							color={colour(i)}
+							size="md"
+						/>
 						<Typography variant="body2">
 							{t(`saas.beacon.overview.series.${key}`)}
 						</Typography>

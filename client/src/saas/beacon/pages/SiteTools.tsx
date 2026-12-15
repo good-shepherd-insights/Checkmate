@@ -1,3 +1,4 @@
+import { DataTable, type Header } from "@/Components/design-elements";
 import { useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -13,7 +14,6 @@ import {
 	siteApi,
 	useSiteData,
 	useSiteHistory,
-	type AuditLog,
 	type BeaconSite,
 	type Check,
 	type CrawlerRow,
@@ -22,16 +22,7 @@ import {
 } from "@/saas/beacon/api";
 import { useCacheActions } from "@/saas/beacon/cache";
 import { useCrawlerColumns } from "@/saas/beacon/columns";
-import {
-	Card,
-	Chip,
-	DataTable,
-	Note,
-	PageHead,
-	Row,
-	Split,
-	type Column,
-} from "@/saas/beacon/ui";
+import { Card, Chip, Note, PageHead, Row, Split } from "@/saas/beacon/ui";
 
 const CRAWLER_DAYS = 30;
 // What a change in the site's history was, from its route: "<METHOD> <last part of the route>"
@@ -90,13 +81,13 @@ export const SiteTools = () => {
 	const onOff = (on: boolean) => (
 		<Chip tone={on ? "up" : "quiet"}>{t(`saas.beacon.tools.${on ? "on" : "off"}`)}</Chip>
 	);
-	const crawlerColumns: Column<CrawlerRow>[] = [
+	const crawlerColumns: Header<CrawlerRow>[] = [
 		...useCrawlerColumns(),
 		...(["cached", "rendered", "origin", "error", "fake"] as const).map((key) => ({
-			label: t(`saas.beacon.tools.crawler.${key}`),
-			cell: (r: CrawlerRow) => formatNumber(r[key] ?? 0),
+			id: key,
+			content: t(`saas.beacon.tools.crawler.${key}`),
+			render: (r: CrawlerRow) => formatNumber(r[key] ?? 0),
 			align: "right" as const,
-			phone: false,
 		})),
 	];
 
@@ -240,9 +231,8 @@ export const SiteTools = () => {
 					title={t("saas.beacon.tools.crawlers", { days: CRAWLER_DAYS })}
 				>
 					<DataTable
-						rows={crawlers?.crawlers ?? []}
-						rowKey={(r) => r.crawler}
-						columns={crawlerColumns}
+						data={(crawlers?.crawlers ?? []).map((r) => ({ ...r, id: r.crawler }))}
+						headers={crawlerColumns}
 					/>
 				</Card>
 				<Card
@@ -253,20 +243,24 @@ export const SiteTools = () => {
 						<Note>{t("saas.beacon.tools.noHistory")}</Note>
 					)}
 					<DataTable
-						rows={history?.logs ?? []}
-						rowKey={(l: AuditLog) => l.id}
-						columns={[
+						data={history?.logs ?? []}
+						headers={[
 							{
-								label: t("saas.beacon.tools.when"),
-								cell: (l) => formatDate(l.createdAt, "dateTimeShort"),
+								align: "left",
+								id: "when",
+								content: t("saas.beacon.tools.when"),
+								render: (l) => formatDate(l.createdAt, "dateTimeShort"),
 							},
 							{
-								label: t("saas.beacon.tools.change"),
-								cell: (l) => t(`saas.beacon.tools.changes.${changeKey(l.action)}`),
+								align: "left",
+								id: "change",
+								content: t("saas.beacon.tools.change"),
+								render: (l) => t(`saas.beacon.tools.changes.${changeKey(l.action)}`),
 							},
 							{
-								label: t("saas.beacon.tools.result"),
-								cell: (l) => (
+								id: "result",
+								content: t("saas.beacon.tools.result"),
+								render: (l) => (
 									<Chip tone={(l.status ?? 0) < 400 ? "up" : "down"}>
 										{t(`saas.beacon.tools.${(l.status ?? 0) < 400 ? "ok" : "failed"}`)}
 									</Chip>

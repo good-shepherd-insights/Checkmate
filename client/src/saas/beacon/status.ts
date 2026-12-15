@@ -1,7 +1,16 @@
 import { useTranslation } from "react-i18next";
 import type { MonitorDetailsResponse, PageSpeedDetailsResponse } from "@/Types/Monitor";
 import type { CheckSnapshot } from "@/Types/Check";
-import type { Tone } from "@/saas/beacon/ui";
+import type { Theme } from "@mui/material/styles";
+
+export type Tone = "up" | "down" | "attention" | "quiet";
+const SIGNAL = {
+	up: "success",
+	down: "error",
+	attention: "warning",
+	quiet: "neutral",
+} as const;
+export const toneOf = (theme: Theme, tone: Tone) => theme.palette.signal[SIGNAL[tone]];
 
 // A monitor's state as a tone; anything but up and down (paused, still waiting) is quiet
 const STATE_TONE: Partial<Record<string, Tone>> = { up: "up", down: "down" };

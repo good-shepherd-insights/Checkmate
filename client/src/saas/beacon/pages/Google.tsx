@@ -1,3 +1,4 @@
+import { DataTable } from "@/Components/design-elements";
 import type { ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -18,7 +19,7 @@ import {
 	useSiteData,
 	type Renders,
 } from "@/saas/beacon/api";
-import { Card, DataTable, Grid, Kpi, Note, PageHead, Split } from "@/saas/beacon/ui";
+import { Card, Grid, Kpi, Note, PageHead, Split } from "@/saas/beacon/ui";
 
 // saasErrors.googleLost (the refresh token stopped working) and googleNoProperty
 const LOST = 409;
@@ -185,18 +186,24 @@ export const Google = () => {
 							<Note>{t("saas.beacon.google.noSearches")}</Note>
 						)}
 						<DataTable
-							rows={site?.searches ?? []}
-							rowKey={(r) => r.query}
-							columns={[
-								{ label: t("saas.beacon.google.topSearches"), cell: (r) => r.query },
+							data={(site?.searches ?? []).map((r) => ({ ...r, id: r.query }))}
+							headers={[
 								{
-									label: t("saas.beacon.google.clicks"),
-									cell: (r) => formatNumber(r.clicks),
+									align: "left",
+									id: "topSearches",
+									content: t("saas.beacon.google.topSearches"),
+									render: (r) => r.query,
+								},
+								{
+									id: "clicks",
+									content: t("saas.beacon.google.clicks"),
+									render: (r) => formatNumber(r.clicks),
 									align: "right",
 								},
 								{
-									label: t("saas.beacon.google.impressions"),
-									cell: (r) => formatNumber(r.impressions),
+									id: "impressions",
+									content: t("saas.beacon.google.impressions"),
+									render: (r) => formatNumber(r.impressions),
 									align: "right",
 								},
 							]}
@@ -210,13 +217,19 @@ export const Google = () => {
 							<Note>{t("saas.beacon.google.noSitemaps")}</Note>
 						)}
 						<DataTable
-							rows={site?.sitemaps ?? []}
-							rowKey={(s) => s.path}
-							columns={[
-								{ label: t("saas.beacon.google.sitemap"), cell: (s) => s.path },
+							data={(site?.sitemaps ?? []).map((s) => ({ ...s, id: s.path }))}
+							headers={[
 								{
-									label: t("saas.beacon.google.lastRead"),
-									cell: (s) =>
+									align: "left",
+									id: "sitemap",
+									content: t("saas.beacon.google.sitemap"),
+									render: (s) => s.path,
+								},
+								{
+									align: "left",
+									id: "lastRead",
+									content: t("saas.beacon.google.lastRead"),
+									render: (s) =>
 										s.pending
 											? t("saas.beacon.google.pending")
 											: s.lastRead
@@ -224,16 +237,16 @@ export const Google = () => {
 												: PLACEHOLDER,
 								},
 								{
-									label: t("saas.beacon.google.errors"),
-									cell: (s) => formatNumber(s.errors),
+									id: "errors",
+									content: t("saas.beacon.google.errors"),
+									render: (s) => formatNumber(s.errors),
 									align: "right",
-									phone: false,
 								},
 								{
-									label: t("saas.beacon.google.warnings"),
-									cell: (s) => formatNumber(s.warnings),
+									id: "warnings",
+									content: t("saas.beacon.google.warnings"),
+									render: (s) => formatNumber(s.warnings),
 									align: "right",
-									phone: false,
 								},
 							]}
 						/>
@@ -245,35 +258,44 @@ export const Google = () => {
 				>
 					{renders && !pages && <Note>{t("saas.beacon.google.checking")}</Note>}
 					<DataTable
-						rows={pages ?? []}
-						rowKey={(p) => p.path}
-						columns={[
-							{ label: t("saas.beacon.overview.page"), cell: (p) => p.path },
+						data={(pages ?? []).map((p) => ({ ...p, id: p.path }))}
+						headers={[
 							{
-								label: t("saas.beacon.google.inGoogle"),
-								cell: (p) =>
+								align: "left",
+								id: "page",
+								content: t("saas.beacon.overview.page"),
+								render: (p) => p.path,
+							},
+							{
+								align: "left",
+								id: "inGoogle",
+								content: t("saas.beacon.google.inGoogle"),
+								render: (p) =>
 									t(`saas.beacon.google.${p.verdict === "PASS" ? "yes" : "no"}`),
 							},
 							{
-								label: t("saas.beacon.google.status"),
-								cell: (p) => p.coverage ?? PLACEHOLDER,
-								phone: false,
+								align: "left",
+								id: "status",
+								content: t("saas.beacon.google.status"),
+								render: (p) => p.coverage ?? PLACEHOLDER,
 							},
 							{
-								label: t("saas.beacon.google.lastCrawl"),
-								cell: (p) =>
+								align: "left",
+								id: "lastCrawl",
+								content: t("saas.beacon.google.lastCrawl"),
+								render: (p) =>
 									p.lastCrawl ? formatDate(p.lastCrawl, "dateShort") : PLACEHOLDER,
-								phone: false,
 							},
 							{
-								label: t("saas.beacon.google.crawledAs"),
-								cell: (p) =>
+								align: "left",
+								id: "crawledAs",
+								content: t("saas.beacon.google.crawledAs"),
+								render: (p) =>
 									p.crawledAs
 										? t(`saas.beacon.google.as.${p.crawledAs}`, {
 												defaultValue: PLACEHOLDER,
 											})
 										: PLACEHOLDER,
-								phone: false,
 							},
 						]}
 					/>

@@ -1,20 +1,16 @@
+import { Dot } from "@/Components/design-elements";
 import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { fontWeights } from "@/Utils/Theme/Palette";
-import { alpha, useTheme, type Theme } from "@mui/material/styles";
+import { alpha, useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { PLACEHOLDER } from "@/Utils/FormatUtils";
-import { BADGE_HEIGHT, LAYOUT, SPACING, STATUS_DOT_SIZE } from "@/Utils/Theme/constants";
-import { BAND_TONE, scoreBand, type Band } from "@/saas/beacon/status";
+import { BADGE_HEIGHT, LAYOUT, SPACING } from "@/Utils/Theme/constants";
+import { BAND_TONE, scoreBand, toneOf, type Band, type Tone } from "@/saas/beacon/status";
 
 // Beacon's building blocks: one card, one KPI, one status chip, one table. Every screen is made of these and the
 // theme, on a phone too (the same components, laid out by breakpoint). Numbers in sx are theme spacing units.
@@ -204,15 +200,6 @@ export const Kpi = ({
 	</Stack>
 );
 
-export type Tone = "up" | "down" | "attention" | "quiet";
-const SIGNAL = {
-	up: "success",
-	down: "error",
-	attention: "warning",
-	quiet: "neutral",
-} as const;
-const toneOf = (theme: Theme, tone: Tone) => theme.palette.signal[SIGNAL[tone]];
-
 // Status is never colour alone: always the word, and a dot
 export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) => {
 	const theme = useTheme();
@@ -232,24 +219,12 @@ export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) =>
 			whiteSpace="nowrap"
 			fontSize={theme.typography.body2.fontSize}
 		>
-			<Dot tone={tone} />
+			<Dot
+				color={c.mark}
+				size="md"
+			/>
 			{children}
 		</Box>
-	);
-};
-
-// A status dot in a tone's colour, or a chart series' colour (a legend)
-export const Dot = ({ tone, colour }: { tone?: Tone; colour?: string }) => {
-	const theme = useTheme();
-	return (
-		<Box
-			component="span"
-			width={STATUS_DOT_SIZE}
-			height={STATUS_DOT_SIZE}
-			borderRadius="50%"
-			bgcolor={colour ?? toneOf(theme, tone ?? "quiet").mark}
-			flex="none"
-		/>
 	);
 };
 
@@ -315,83 +290,6 @@ export const RangePicker = ({
 			value={value}
 			onChange={onChange}
 		/>
-	);
-};
-
-// A column: phone: false leaves it out on a phone, where the table keeps only what fits
-export type Column<R> = {
-	label: string;
-	cell: (row: R) => ReactNode;
-	align?: "right";
-	phone?: boolean;
-};
-
-export const DataTable = <R,>({
-	columns,
-	rows,
-	rowKey,
-}: {
-	columns: Column<R>[];
-	rows: R[];
-	rowKey: (row: R) => string;
-}) => {
-	const theme = useTheme();
-	const display = (c: Column<R>) =>
-		c.phone === false ? { xs: "none", md: "table-cell" } : undefined;
-	return (
-		<Box
-			overflow="auto"
-			flex={{ md: "0 1 auto" }}
-			minHeight={0}
-		>
-			<Table
-				size="small"
-				stickyHeader
-				sx={{
-					"& th": {
-						bgcolor: theme.palette.background.paper,
-						color: theme.palette.text.secondary,
-						fontWeight: fontWeights.medium,
-						borderBottom: `1px solid ${theme.palette.text.primary}`,
-						whiteSpace: "nowrap",
-					},
-					"& td": {
-						borderBottom: `1px solid ${theme.palette.neutral.rowDivider}`,
-						py: LAYOUT.XS_PLUS,
-					},
-					"& tr:last-of-type td": { borderBottom: "none" },
-				}}
-			>
-				<TableHead>
-					<TableRow>
-						{columns.map((c) => (
-							<TableCell
-								key={c.label}
-								align={c.align}
-								sx={{ display: display(c) }}
-							>
-								{c.label}
-							</TableCell>
-						))}
-					</TableRow>
-				</TableHead>
-				<TableBody>
-					{rows.map((row) => (
-						<TableRow key={rowKey(row)}>
-							{columns.map((c) => (
-								<TableCell
-									key={c.label}
-									align={c.align}
-									sx={{ display: display(c) }}
-								>
-									{c.cell(row)}
-								</TableCell>
-							))}
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
-		</Box>
 	);
 };
 

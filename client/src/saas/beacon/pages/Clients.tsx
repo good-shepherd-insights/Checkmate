@@ -1,3 +1,4 @@
+import { DataTable } from "@/Components/design-elements";
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -10,16 +11,7 @@ import { TextField } from "@/Components/inputs";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useClients, useSwitchTeam, type ClientRow } from "@/saas/beacon/api";
 import { useStatusWords } from "@/saas/beacon/status";
-import {
-	Card,
-	Chip,
-	DataTable,
-	Grid,
-	Kpi,
-	Note,
-	PageHead,
-	Segmented,
-} from "@/saas/beacon/ui";
+import { Card, Chip, Grid, Kpi, Note, PageHead, Segmented } from "@/saas/beacon/ui";
 
 type Website = ClientRow["websites"][number];
 type Line = { client: ClientRow; site: Website | null };
@@ -121,17 +113,28 @@ export const Clients = () => {
 				</Stack>
 				{clients && !clients.length && <Note>{t("saas.beacon.clients.none")}</Note>}
 				<DataTable
-					rows={shown}
-					rowKey={(l) => `${l.client.teamId} ${l.site?.hostname ?? ""}`}
-					columns={[
-						{ label: t("saas.beacon.clients.client"), cell: (l) => l.client.name },
+					data={shown.map((l) => ({
+						...l,
+						id: `${l.client.teamId} ${l.site?.hostname ?? ""}`,
+					}))}
+					headers={[
 						{
-							label: t("saas.beacon.clients.website"),
-							cell: (l) => l.site?.hostname ?? t("saas.beacon.clients.noWebsite"),
+							align: "left",
+							id: "client",
+							content: t("saas.beacon.clients.client"),
+							render: (l) => l.client.name,
 						},
 						{
-							label: t("saas.beacon.clients.status"),
-							cell: (l) => {
+							align: "left",
+							id: "website",
+							content: t("saas.beacon.clients.website"),
+							render: (l) => l.site?.hostname ?? t("saas.beacon.clients.noWebsite"),
+						},
+						{
+							align: "left",
+							id: "status",
+							content: t("saas.beacon.clients.status"),
+							render: (l) => {
 								if (!l.site) return null;
 								const state = statusWords(true, l.site.status);
 								return (
@@ -144,24 +147,25 @@ export const Clients = () => {
 							},
 						},
 						{
-							label: t("saas.beacon.clients.uptime"),
-							cell: (l) =>
+							id: "uptime",
+							content: t("saas.beacon.clients.uptime"),
+							render: (l) =>
 								l.site?.uptime == null ? PLACEHOLDER : formatPercentage(l.site.uptime),
 							align: "right",
-							phone: false,
 						},
 						{
-							label: t("saas.beacon.clients.visitsCol"),
-							cell: (l) =>
+							id: "visitsCol",
+							content: t("saas.beacon.clients.visitsCol"),
+							render: (l) =>
 								l.site?.crawlerVisits == null
 									? PLACEHOLDER
 									: formatNumber(l.site.crawlerVisits),
 							align: "right",
-							phone: false,
 						},
 						{
-							label: t("saas.beacon.clients.open"),
-							cell: (l) => (
+							id: "open",
+							content: t("saas.beacon.clients.open"),
+							render: (l) => (
 								<Button
 									variant="outlined"
 									size="small"

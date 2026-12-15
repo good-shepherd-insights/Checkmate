@@ -1,8 +1,10 @@
 import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
+import type { Tone } from "@/saas/beacon/status";
 import { useSites, type Site } from "@/saas/beacon/api";
-import { Card, Chip, DataTable, PageHead, type Tone } from "@/saas/beacon/ui";
+import { DataTable } from "@/Components/design-elements";
+import { Card, Chip, PageHead } from "@/saas/beacon/ui";
 
 const STATE: Record<Site["state"], { key: string; tone: Tone }> = {
 	live: { key: "ready", tone: "up" },
@@ -27,25 +29,28 @@ export const Websites = () => {
 				title={t("saas.beacon.websites.count", { count: sites.length })}
 			>
 				<DataTable
-					rows={sites}
-					rowKey={(s) => s.id}
-					columns={[
+					data={sites}
+					headers={[
 						{
-							label: t("saas.beacon.websites.website"),
-							cell: (s) => s.hostname ?? t("saas.beacon.status.settingUp"),
+							id: "website",
+							content: t("saas.beacon.websites.website"),
+							render: (s) => s.hostname ?? t("saas.beacon.status.settingUp"),
 						},
 						{
-							label: t("saas.beacon.websites.status"),
-							cell: (s) => (
+							id: "status",
+							align: "left",
+							content: t("saas.beacon.websites.status"),
+							render: (s) => (
 								<Chip tone={STATE[s.state].tone}>
 									{t(`saas.beacon.status.${STATE[s.state].key}`)}
 								</Chip>
 							),
 						},
 						{
-							label: t("saas.beacon.websites.open"),
+							id: "open",
+							content: t("saas.beacon.websites.open"),
 							align: "right",
-							cell: (s) =>
+							render: (s) =>
 								s.hostname &&
 								s.state === "live" && (
 									<Button

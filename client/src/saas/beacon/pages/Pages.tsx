@@ -1,3 +1,4 @@
+import { DataTable, type Header } from "@/Components/design-elements";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
@@ -8,7 +9,7 @@ import { useCacheActions } from "@/saas/beacon/cache";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useSiteData, type Renders } from "@/saas/beacon/api";
 import { usePageColumns, type PageRow } from "@/saas/beacon/columns";
-import { Card, DataTable, Note, PageHead, type Column } from "@/saas/beacon/ui";
+import { Card, Note, PageHead } from "@/saas/beacon/ui";
 
 // Every page in the sitemap as crawlers get it, and the ways to have Beacon fetch pages fresh (admins only)
 export const Pages = () => {
@@ -18,9 +19,10 @@ export const Pages = () => {
 	const { hostname = "" } = useParams();
 	const { data: renders, refetch } = useSiteData<Renders>(hostname, "/renders");
 	const cache = useCacheActions(hostname, refetch);
-	const refresh: Column<PageRow> = {
-		label: t("saas.beacon.pages.refresh"),
-		cell: (p) => (
+	const refresh: Header<PageRow> = {
+		id: "refresh",
+		content: t("saas.beacon.pages.refresh"),
+		render: (p) => (
 			<Button
 				variant="outlined"
 				size="small"
@@ -32,13 +34,13 @@ export const Pages = () => {
 		),
 		align: "right",
 	};
-	const columns: Column<PageRow>[] = [
+	const columns: Header<PageRow>[] = [
 		...usePageColumns(),
 		{
-			label: t("saas.beacon.pages.renderTime"),
-			cell: (p) => formatMs(p.ms),
+			id: "renderTime",
+			content: t("saas.beacon.pages.renderTime"),
+			render: (p) => formatMs(p.ms),
 			align: "right",
-			phone: false,
 		},
 		...(isAdmin ? [refresh] : []),
 	];
@@ -70,9 +72,8 @@ export const Pages = () => {
 					<Note>{t("saas.beacon.overview.noPages")}</Note>
 				)}
 				<DataTable
-					rows={renders?.pages ?? []}
-					rowKey={(p) => p.path}
-					columns={columns}
+					data={(renders?.pages ?? []).map((p) => ({ ...p, id: p.path }))}
+					headers={columns}
 				/>
 				<Note>{t("saas.beacon.pages.note")}</Note>
 			</Card>

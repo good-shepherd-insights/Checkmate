@@ -1,3 +1,6 @@
+import { DataTable, Dot } from "@/Components/design-elements";
+import { toneOf } from "@/saas/beacon/status";
+import { useTheme } from "@mui/material/styles";
 import { useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -19,8 +22,6 @@ import {
 } from "@/saas/beacon/api";
 import {
 	Card,
-	DataTable,
-	Dot,
 	Grid,
 	Kpi,
 	PageHead,
@@ -40,6 +41,7 @@ const TOP = 5;
 
 // One website at a glance: is it up, who crawls it, and are its pages ready for them
 export const Overview = () => {
+	const theme = useTheme();
 	const { t } = useTranslation();
 	const crawlerColumns = useCrawlerColumns();
 	const pageColumns = usePageColumns();
@@ -64,7 +66,10 @@ export const Overview = () => {
 				title={hostname}
 				sub={
 					<>
-						<Dot tone={status.tone} />
+						<Dot
+							color={toneOf(theme, status.tone).mark}
+							size="md"
+						/>
 						{status.text}
 						{monitor?.monitorStats?.lastCheckTimestamp
 							? ` ${t("saas.beacon.status.checked", { when: formatDuration(Date.now() - monitor.monitorStats.lastCheckTimestamp, { relative: true, long: true }) })}`
@@ -153,9 +158,8 @@ export const Overview = () => {
 						}
 					>
 						<DataTable
-							rows={top.slice(0, TOP)}
-							rowKey={(r) => r.crawler}
-							columns={crawlerColumns.slice(0, 3)}
+							data={top.slice(0, TOP).map((r) => ({ ...r, id: r.crawler }))}
+							headers={crawlerColumns.slice(0, 3)}
 						/>
 					</Card>
 					<Card
@@ -177,9 +181,10 @@ export const Overview = () => {
 							<Note>{t("saas.beacon.overview.noPages")}</Note>
 						)}
 						<DataTable
-							rows={(renders?.pages ?? []).slice(0, TOP)}
-							rowKey={(p) => p.path}
-							columns={[pageColumns[0], pageColumns[2]]}
+							data={(renders?.pages ?? [])
+								.slice(0, TOP)
+								.map((p) => ({ ...p, id: p.path }))}
+							headers={[pageColumns[0], pageColumns[2]]}
 						/>
 						<Note>{t("saas.beacon.overview.refreshNote")}</Note>
 					</Card>

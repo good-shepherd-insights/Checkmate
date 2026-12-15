@@ -1,3 +1,4 @@
+import { DataTable } from "@/Components/design-elements";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,6 @@ import { useFormatDate } from "@/Hooks/useFormatDate";
 import { useIncidents, useMonitor, useSites } from "@/saas/beacon/api";
 import {
 	Card,
-	DataTable,
 	Grid,
 	Kpi,
 	Note,
@@ -126,37 +126,42 @@ export const Uptime = () => {
 					<Note>{t("saas.beacon.uptime.noIncidents")}</Note>
 				)}
 				<DataTable
-					rows={incidents?.incidents ?? []}
-					rowKey={(i) => i.id}
-					columns={[
+					data={incidents?.incidents ?? []}
+					headers={[
 						{
-							label: t("saas.beacon.uptime.started"),
-							cell: (i) => formatDate(i.startTime, "dateTimeShort"),
+							align: "left",
+							id: "started",
+							content: t("saas.beacon.uptime.started"),
+							render: (i) => formatDate(i.startTime, "dateTimeShort"),
 						},
 						{
-							label: t("saas.beacon.uptime.ended"),
-							cell: (i) =>
+							align: "left",
+							id: "ended",
+							content: t("saas.beacon.uptime.ended"),
+							render: (i) =>
 								i.endTime
 									? formatDate(i.endTime, "dateTimeShort")
 									: t("saas.beacon.uptime.ongoing"),
 						},
 						{
-							label: t("saas.beacon.uptime.lasted"),
-							cell: (i) =>
+							align: "left",
+							id: "lasted",
+							content: t("saas.beacon.uptime.lasted"),
+							render: (i) =>
 								formatDuration(
 									new Date(i.endTime ?? Date.now()).getTime() -
 										new Date(i.startTime).getTime()
 								),
-							phone: false,
 						},
 						{
-							label: t("saas.beacon.uptime.reason"),
-							cell: (i) =>
+							align: "left",
+							id: "reason",
+							content: t("saas.beacon.uptime.reason"),
+							render: (i) =>
 								i.message ||
 								(i.statusCode
 									? t("saas.beacon.uptime.status", { code: i.statusCode })
 									: t("saas.beacon.uptime.noResponse")),
-							phone: false,
 						},
 					]}
 				/>

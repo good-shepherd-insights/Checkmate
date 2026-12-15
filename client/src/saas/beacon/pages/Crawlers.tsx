@@ -1,3 +1,4 @@
+import { DataTable } from "@/Components/design-elements";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -5,15 +6,7 @@ import { formatNumber } from "@/Utils/FormatUtils";
 import { useSiteData, visitsOf, type Crawlers as CrawlerData } from "@/saas/beacon/api";
 import { CrawlerChart } from "@/saas/beacon/CrawlerChart";
 import { useCrawlerColumns } from "@/saas/beacon/columns";
-import {
-	Card,
-	DataTable,
-	Note,
-	PageHead,
-	RangePicker,
-	RANGES,
-	type Range,
-} from "@/saas/beacon/ui";
+import { Card, Note, PageHead, RangePicker, RANGES, type Range } from "@/saas/beacon/ui";
 
 // Which crawlers read the site over a period, per day and one by one
 export const Crawlers = () => {
@@ -24,10 +17,10 @@ export const Crawlers = () => {
 	const columns = [
 		...useCrawlerColumns(),
 		{
-			label: t("saas.beacon.crawlers.cached"),
-			cell: (r: CrawlerData["crawlers"][number]) => formatNumber(r.cached),
+			id: "cached",
+			content: t("saas.beacon.crawlers.cached"),
+			render: (r: CrawlerData["crawlers"][number]) => formatNumber(r.cached),
 			align: "right" as const,
-			phone: false,
 		},
 	];
 
@@ -56,9 +49,8 @@ export const Crawlers = () => {
 				title={t("saas.beacon.crawlers.every")}
 			>
 				<DataTable
-					rows={data?.crawlers ?? []}
-					rowKey={(r) => r.crawler}
-					columns={columns}
+					data={(data?.crawlers ?? []).map((r) => ({ ...r, id: r.crawler }))}
+					headers={columns}
 				/>
 			</Card>
 		</>
