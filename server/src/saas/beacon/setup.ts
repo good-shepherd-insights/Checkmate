@@ -121,7 +121,10 @@ export const createSetup = (
 							{ hostname },
 							{ $setOnInsert: { teamId, userId, hostname, state: "connecting" } },
 							{ upsert: true, new: true }
-						);
+						).catch((error: unknown) => {
+							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed: saving its row (another team may own the hostname)");
+							throw error;
+						});
 						try {
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
 							let monitorId = site.monitorId ? String(site.monitorId) : null;
