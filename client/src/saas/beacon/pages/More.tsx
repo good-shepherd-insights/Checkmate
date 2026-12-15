@@ -30,6 +30,11 @@ export const More = () => {
 			<PageHead title={t("saas.beacon.nav.more")} />
 			<Card title={t("saas.beacon.more.website")}>
 				{link(
+					`/beacon/${hostname}/pagespeed`,
+					t("saas.beacon.nav.pagespeed"),
+					t("saas.beacon.more.pagespeedNote")
+				)}
+				{link(
 					`/beacon/${hostname}/google`,
 					t("saas.beacon.nav.google"),
 					t("saas.beacon.more.googleNote")
