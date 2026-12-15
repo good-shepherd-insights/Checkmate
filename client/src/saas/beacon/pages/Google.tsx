@@ -189,7 +189,6 @@ export const Google = () => {
 							data={(site?.searches ?? []).map((r) => ({ ...r, id: r.query }))}
 							headers={[
 								{
-									align: "left",
 									id: "topSearches",
 									content: t("saas.beacon.google.topSearches"),
 									render: (r) => r.query,
@@ -220,7 +219,6 @@ export const Google = () => {
 							data={(site?.sitemaps ?? []).map((s) => ({ ...s, id: s.path }))}
 							headers={[
 								{
-									align: "left",
 									id: "sitemap",
 									content: t("saas.beacon.google.sitemap"),
 									render: (s) => s.path,
@@ -261,7 +259,6 @@ export const Google = () => {
 						data={(pages ?? []).map((p) => ({ ...p, id: p.path }))}
 						headers={[
 							{
-								align: "left",
 								id: "page",
 								content: t("saas.beacon.overview.page"),
 								render: (p) => p.path,

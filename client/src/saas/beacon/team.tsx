@@ -130,7 +130,6 @@ export const TeamCard = ({
 				data={(members ?? []).map((m) => ({ ...m, id: m.userId }))}
 				headers={[
 					{
-						align: "left",
 						id: "name",
 						content: t("saas.beacon.settings.name"),
 						render: (m) => m.name,

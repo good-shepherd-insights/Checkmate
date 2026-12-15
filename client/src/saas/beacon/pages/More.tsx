@@ -5,18 +5,23 @@ import { Icon } from "@/Components/design-elements";
 import { ChevronRight } from "lucide-react";
 import { useSignOut } from "@/saas/beacon/account";
 import { useAddWebsite } from "@/saas/beacon/api";
+import { navFor } from "@/saas/beacon/navItems";
 import { Card, PageHead, Row } from "@/saas/beacon/ui";
 
-// A phone's More tab: the pages its tab bar has no room for
+// A phone's More tab: the pages its tab bar has no room for (navFor's list), adding a website and signing out
 export const More = () => {
 	const { t } = useTranslation();
 	const { hostname = "" } = useParams();
 	const signOut = useSignOut();
 	const addWebsite = useAddWebsite();
-	const link = (to: string, title: string, note?: string) => (
+	const row = (
+		title: string,
+		note: string | undefined,
+		go: { to: string } | { onClick: () => void; disabled?: boolean }
+	) => (
 		<ButtonBase
-			component={RouterLink}
-			to={to}
+			key={title}
+			{...("to" in go ? { component: RouterLink, to: go.to } : go)}
 			sx={{ display: "block", textAlign: "left" }}
 		>
 			<Row
@@ -31,44 +36,23 @@ export const More = () => {
 		<>
 			<PageHead title={t("saas.beacon.nav.more")} />
 			<Card title={t("saas.beacon.more.website")}>
-				{link(
-					`/beacon/${hostname}/pagespeed`,
-					t("saas.beacon.nav.pagespeed"),
-					t("saas.beacon.more.pagespeedNote")
-				)}
-				{link(
-					`/beacon/${hostname}/google`,
-					t("saas.beacon.nav.google"),
-					t("saas.beacon.more.googleNote")
-				)}
-				{link(
-					`/beacon/${hostname}/settings`,
-					t("saas.beacon.nav.settings"),
-					t("saas.beacon.more.settingsNote")
-				)}
-				{link("/beacon/websites", t("saas.beacon.nav.allWebsites"))}
-				<ButtonBase
-					disabled={addWebsite.loading}
-					onClick={addWebsite.add}
-					sx={{ display: "block", textAlign: "left" }}
-				>
-					<Row
-						title={t("saas.beacon.nav.addWebsite")}
-						note={t("saas.beacon.more.addNote")}
-					>
-						<Icon icon={ChevronRight} />
-					</Row>
-				</ButtonBase>
+				{navFor(hostname, false)
+					.filter((item) => item.phone !== undefined)
+					.map((item) =>
+						row(
+							t(`saas.beacon.nav.${item.label}`),
+							t(`saas.beacon.more.${item.label}Note`),
+							item
+						)
+					)}
+				{row(t("saas.beacon.nav.allWebsites"), undefined, { to: "/beacon/websites" })}
+				{row(t("saas.beacon.nav.addWebsite"), t("saas.beacon.more.addNote"), {
+					onClick: () => void addWebsite.add(),
+					disabled: addWebsite.loading,
+				})}
 			</Card>
 			<Card title={t("saas.beacon.more.account")}>
-				<ButtonBase
-					onClick={signOut}
-					sx={{ display: "block", textAlign: "left" }}
-				>
-					<Row title={t("saas.beacon.nav.signOut")}>
-						<Icon icon={ChevronRight} />
-					</Row>
-				</ButtonBase>
+				{row(t("saas.beacon.nav.signOut"), undefined, { onClick: signOut })}
 			</Card>
 		</>
 	);

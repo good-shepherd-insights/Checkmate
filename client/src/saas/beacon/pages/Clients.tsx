@@ -119,7 +119,6 @@ export const Clients = () => {
 					}))}
 					headers={[
 						{
-							align: "left",
 							id: "client",
 							content: t("saas.beacon.clients.client"),
 							render: (l) => l.client.name,

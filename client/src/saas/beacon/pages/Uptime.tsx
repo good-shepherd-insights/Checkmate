@@ -129,7 +129,6 @@ export const Uptime = () => {
 					data={incidents?.incidents ?? []}
 					headers={[
 						{
-							align: "left",
 							id: "started",
 							content: t("saas.beacon.uptime.started"),
 							render: (i) => formatDate(i.startTime, "dateTimeShort"),

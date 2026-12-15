@@ -331,7 +331,6 @@ i18n.addResourceBundle(
 					as: { person: "As a person", crawler: "As a crawler" },
 					passed: "Passed",
 					failed: "Failed",
-					ok: "Done",
 					checkNote:
 						"Check now loads the home page as a person and as a crawler, and shows the path each took.",
 					crawlers: "Crawlers, last {{days}} days",
@@ -346,7 +345,6 @@ i18n.addResourceBundle(
 					noHistory: "No changes yet.",
 					when: "When",
 					change: "Change",
-					result: "Result",
 					changes: {
 						POST_purge: "Cache cleared",
 						POST_recache: "Pages refreshed",

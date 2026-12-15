@@ -246,7 +246,6 @@ export const SiteTools = () => {
 						data={history?.logs ?? []}
 						headers={[
 							{
-								align: "left",
 								id: "when",
 								content: t("saas.beacon.tools.when"),
 								render: (l) => formatDate(l.createdAt, "dateTimeShort"),
@@ -256,16 +255,6 @@ export const SiteTools = () => {
 								id: "change",
 								content: t("saas.beacon.tools.change"),
 								render: (l) => t(`saas.beacon.tools.changes.${changeKey(l.action)}`),
-							},
-							{
-								id: "result",
-								content: t("saas.beacon.tools.result"),
-								render: (l) => (
-									<Chip tone={(l.status ?? 0) < 400 ? "up" : "down"}>
-										{t(`saas.beacon.tools.${(l.status ?? 0) < 400 ? "ok" : "failed"}`)}
-									</Chip>
-								),
-								align: "right",
 							},
 						]}
 					/>
