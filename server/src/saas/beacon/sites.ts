@@ -45,10 +45,16 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 	const owned = (req: Request) => ownedHostname(hostParam.parse(req.params).hostname);
 
 	router.get("/", async (_req, res) => {
-		const sites = await SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1 }).sort({ createdAt: 1 }).lean();
+		const sites = await SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1, pagespeedMonitorId: 1 }).sort({ createdAt: 1 }).lean();
 		send(
 			res,
-			sites.map((s) => ({ id: String(s._id), hostname: s.hostname ?? null, state: s.state, monitorId: s.monitorId ? String(s.monitorId) : null }))
+			sites.map((s) => ({
+				id: String(s._id),
+				hostname: s.hostname ?? null,
+				state: s.state,
+				monitorId: s.monitorId ? String(s.monitorId) : null,
+				pagespeedMonitorId: s.pagespeedMonitorId ? String(s.pagespeedMonitorId) : null,
+			}))
 		);
 	});
 
@@ -71,18 +77,18 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 		send(res, await beacon.recache(hostname, recacheBody.parse(req.body ?? {}).paths), "Pages queued to refresh");
 	});
 
-	// A customer changes only the badge; an agency also its position, the refresh schedule and shielding
 	// Agency only, and never the badge: only the operator changes that (operator routes)
 	router.patch("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
 		const hostname = await owned(req);
 		send(res, await beacon.update(hostname, settingsBody.parse(req.body)), "Settings saved");
 	});
 
-	// Remove a website from Beacon's dashboard (agency only): its monitor goes, the link goes. Beacon keeps serving it.
+	// Remove a website from Beacon's dashboard (agency only): its monitors go, the link goes. Beacon keeps serving it.
 	router.delete("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
 		const hostname = await owned(req);
 		const site = await SiteModel.findOne({ hostname });
-		if (site?.monitorId) await services.monitorService.deleteMonitor({ teamId: String(req.user?.teamId), monitorId: String(site.monitorId) });
+		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId])
+			if (monitorId) await services.monitorService.deleteMonitor({ teamId: String(req.user?.teamId), monitorId: String(monitorId) });
 		await SiteModel.deleteOne({ hostname });
 		send(res, { hostname }, "Website removed");
 	});

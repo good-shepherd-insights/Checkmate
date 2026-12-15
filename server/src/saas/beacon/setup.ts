@@ -10,6 +10,7 @@ import type { Monitor } from "@/domain/monitors/monitor.type.js";
 
 const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
+const PAGESPEED_INTERVAL_MS = 6 * 60 * 60 * 1000; // one of Checkmate's presets; each check is a slow Google call
 
 type ConnectSession = { id: string; domain?: string; status: string; zone?: { host: string; id: string } };
 type DnsRecord = { type: string; content: string };
@@ -65,6 +66,18 @@ export const createSetup = (
 		return monitor.id;
 	};
 
+	// Google's PageSpeed scores for the home page, tested as a phone the way Google ranks it; no alerts
+	const turnOnPageSpeed = async (teamId: string, userId: string, hostname: string): Promise<string> => {
+		const monitor = await services.monitorService.createMonitor(teamId, userId, {
+			name: `${hostname} PageSpeed`,
+			url: `https://${hostname}`,
+			type: "pagespeed",
+			strategy: "mobile",
+			interval: PAGESPEED_INTERVAL_MS,
+		} as unknown as Monitor);
+		return monitor.id;
+	};
+
 	const running = new Set<string>();
 
 	return {
@@ -103,7 +116,10 @@ export const createSetup = (
 							await SiteModel.updateOne({ _id: site._id }, { $set: { hostname } }); // unique: one owner per website
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
 							const monitorId = site.monitorId ? String(site.monitorId) : await turnOnMonitor(teamId, String(site.userId), hostname);
-							await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, state: "live" }, $unset: { failure: 1 } });
+							const pagespeedMonitorId = site.pagespeedMonitorId
+								? String(site.pagespeedMonitorId)
+								: await turnOnPageSpeed(teamId, String(site.userId), hostname);
+							await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
 						} catch (error) {
 							const failure = error instanceof Error ? error.message : String(error);
 							await SiteModel.updateOne({ _id: site._id }, { $set: { state: "failed", failure } });

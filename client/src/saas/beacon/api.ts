@@ -18,6 +18,7 @@ export type Site = {
 	hostname: string | null;
 	state: "connecting" | "stalled" | "expired" | "live" | "failed";
 	monitorId: string | null;
+	pagespeedMonitorId: string | null;
 };
 export type Me = {
 	homeTeamId: string;

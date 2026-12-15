@@ -18,6 +18,7 @@ interface SiteDocument {
 	hostname?: string;
 	state: SiteState;
 	monitorId?: Types.ObjectId;
+	pagespeedMonitorId?: Types.ObjectId;
 	failure?: string; // the step that failed, for the operator; never shown to the customer
 }
 
@@ -29,6 +30,7 @@ const SiteSchema = new Schema<SiteDocument>(
 		hostname: { type: String, unique: true, sparse: true },
 		state: { type: String, enum: SiteStates, required: true },
 		monitorId: { type: Schema.Types.ObjectId, ref: "Monitor" },
+		pagespeedMonitorId: { type: Schema.Types.ObjectId, ref: "Monitor" },
 		failure: { type: String },
 	},
 	{ timestamps: true, collection: "saas_sites" }

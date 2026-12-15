@@ -16,7 +16,12 @@ import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
 const webhookBody = z.object({ session: z.object({ id: z.string().min(1).max(64) }) });
-const linkSiteBody = z.object({ externalId: z.string().min(1).max(200), hostname: z.string().min(1).max(253), monitorId: z.string().optional() });
+const linkSiteBody = z.object({
+	externalId: z.string().min(1).max(200),
+	hostname: z.string().min(1).max(253),
+	monitorId: z.string().optional(),
+	pagespeedMonitorId: z.string().optional(),
+});
 const badgeBody = z.object({ credit: z.boolean(), credit_position: z.enum(["right", "left", "bottom"]).optional() }).strict();
 const linkAgencyBody = z.object({ agencyExternalId: z.string().min(1).max(200) });
 
@@ -55,13 +60,16 @@ export const mountBeacon = (
 	operator.use(operatorOnly);
 	// Link a website already on Beacon to a customer (one added before the dashboard existed)
 	operator.post("/sites", async (req, res) => {
-		const { externalId, hostname, monitorId } = linkSiteBody.parse(req.body);
+		const { externalId, hostname, monitorId, pagespeedMonitorId } = linkSiteBody.parse(req.body);
 		const customer = await runAsSystem(() => customers.findOrCreate(externalId));
 		await beacon.get(hostname); // must exist on Beacon
 		const site = await runAsSystem(() =>
 			SiteModel.findOneAndUpdate(
 				{ hostname },
-				{ $setOnInsert: { teamId: customer.teamId, hostname }, $set: { state: "live", ...(monitorId && { monitorId }) } },
+				{
+					$setOnInsert: { teamId: customer.teamId, hostname },
+					$set: { state: "live", ...(monitorId && { monitorId }), ...(pagespeedMonitorId && { pagespeedMonitorId }) },
+				},
 				{ upsert: true, new: true }
 			)
 		);
