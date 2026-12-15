@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -42,7 +42,8 @@ export const ProviderSignIn = () => {
 	const navigate = useNavigate();
 	const [params] = useSearchParams();
 	const { hosted, logoutUrl } = useSignInStatus();
-	const fragment = new URLSearchParams(window.location.hash.slice(1));
+	// Read once: the first effect clears the fragment, and a re-render must not take that for a logout
+	const [fragment] = useState(() => new URLSearchParams(window.location.hash.slice(1)));
 	const token = fragment.get("token");
 	const idToken = fragment.get("idToken");
 	const error = params.get("signInError");
