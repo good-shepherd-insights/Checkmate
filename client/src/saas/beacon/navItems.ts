@@ -37,7 +37,7 @@ export const navFor = (hostname: string | undefined, agencyHome: boolean): NavIt
 			to: `${site}/settings`,
 			label: "settings",
 			icon: Settings,
-			phone: { to: "/beacon/more", label: "more", icon: Ellipsis },
+			phone: { to: `${site}/more`, label: "more", icon: Ellipsis },
 		},
 	];
 };

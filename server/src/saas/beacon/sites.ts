@@ -1,7 +1,7 @@
 import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
-import { AGENCY_SETTINGS, CUSTOMER_SETTINGS, type BeaconClient } from "@/saas/beacon/beacon.client.js";
+import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
 import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
@@ -16,8 +16,6 @@ const daysQuery = z.object({ days: z.coerce.number().int().min(1).max(366).defau
 const recacheBody = z.object({ paths: z.array(z.string().startsWith("/").max(2048)).min(1).max(500).optional() });
 const settingsBody = z
 	.object({
-		credit: z.boolean(),
-		credit_position: z.enum(["right", "left", "bottom"]),
 		recache: z
 			.object({
 				hours: z.number().min(1).max(8760),
@@ -74,13 +72,10 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 	});
 
 	// A customer changes only the badge; an agency also its position, the refresh schedule and shielding
-	router.patch("/:hostname", requireAdmin, async (req, res) => {
+	// Agency only, and never the badge: only the operator changes that (operator routes)
+	router.patch("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
 		const hostname = await owned(req);
-		const settings = settingsBody.parse(req.body);
-		const allowed: readonly string[] = (await agency.isAgency(req)) ? AGENCY_SETTINGS : CUSTOMER_SETTINGS;
-		const refused = Object.keys(settings).filter((key) => !allowed.includes(key));
-		if (refused.length) throw new AppError(middlewareErrors.forbidden, { message: `Not allowed: ${refused.join(", ")}`, service: SERVICE_NAME });
-		send(res, await beacon.update(hostname, settings), "Settings saved");
+		send(res, await beacon.update(hostname, settingsBody.parse(req.body)), "Settings saved");
 	});
 
 	// Remove a website from Beacon's dashboard (agency only): its monitor goes, the link goes. Beacon keeps serving it.

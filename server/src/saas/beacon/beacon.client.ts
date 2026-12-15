@@ -3,10 +3,6 @@ import { callJson } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
-// The settings a site's owner may change, and those only an agency may (Beacon PATCH /sites/{hostname})
-export const CUSTOMER_SETTINGS = ["credit"] as const;
-export const AGENCY_SETTINGS = ["credit", "credit_position", "recache", "shield"] as const;
-
 /**
  * Beacon's API (Server only: the token never reaches a browser). Every method takes a hostname the caller
  * has already been checked to own, so the dashboard can only ever read or change its own customers' sites.

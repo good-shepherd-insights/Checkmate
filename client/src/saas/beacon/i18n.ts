@@ -31,8 +31,9 @@ i18n.addResourceBundle(
 				},
 				more: {
 					website: "Your website",
+					googleNote: "Search clicks and indexing",
 					account: "Your account",
-					settingsNote: "Badge and alerts",
+					settingsNote: "Alerts and team",
 					addNote: "Connect another domain",
 				},
 				range: {
@@ -185,10 +186,7 @@ i18n.addResourceBundle(
 				},
 				settings: {
 					title: "Settings",
-					lead: "Your website, alerts and team.",
-					website: "Website",
-					badge: "Powered by Beacon badge",
-					badgeNote: "A small badge on your site that links to Beacon",
+					lead: "Your alerts and team.",
 					alerts: "Alerts",
 					alertEmail: "Email me when my site goes down",
 					noAlert: "No alert email on this website's monitor.",

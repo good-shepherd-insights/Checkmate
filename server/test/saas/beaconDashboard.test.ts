@@ -152,9 +152,10 @@ describe("a customer's websites", () => {
 		expect(calls).toEqual([]);
 	});
 
-	it("changes only the badge; agency settings are refused before Beacon is called", async () => {
-		expect((await api(tokens.a, "PATCH", "/sites/a.test", { shield: true })).status).toBe(403);
-		expect((await api(tokens.a, "PATCH", "/sites/a.test", { credit: false })).status).toBe(200);
+	it("leaves the badge to the operator: a customer can't change settings, the operator only on a linked site", async () => {
+		expect((await api(tokens.a, "PATCH", "/sites/a.test", { credit: false })).status).toBe(404);
+		expect((await api(OPERATOR, "PATCH", "/operator/sites/a.test/badge", { credit: false })).status).toBe(200);
+		expect((await api(OPERATOR, "PATCH", "/operator/sites/unlinked.test/badge", { credit: false })).status).toBe(404);
 		expect(calls).toEqual(["PATCH /sites/a.test"]);
 	});
 });

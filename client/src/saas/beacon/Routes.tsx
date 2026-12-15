@@ -7,10 +7,12 @@ import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { Shell } from "@/saas/beacon/Shell";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
+import { More } from "@/saas/beacon/pages/More";
 import { Overview } from "@/saas/beacon/pages/Overview";
 import { Pages } from "@/saas/beacon/pages/Pages";
 import { Settings } from "@/saas/beacon/pages/Settings";
 import { Uptime } from "@/saas/beacon/pages/Uptime";
+import { Websites } from "@/saas/beacon/pages/Websites";
 import { Welcome } from "@/saas/beacon/pages/Welcome";
 
 // Pages anyone may open, signed in or not (sign-in, and public status pages)
@@ -68,6 +70,10 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							index
 							element={<Home />}
 						/>
+						<Route
+							path="websites"
+							element={<Websites />}
+						/>
 						<Route path=":hostname">
 							<Route
 								index
@@ -92,6 +98,10 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							<Route
 								path="settings"
 								element={<Settings />}
+							/>
+							<Route
+								path="more"
+								element={<More />}
 							/>
 						</Route>
 					</Route>

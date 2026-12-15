@@ -3,19 +3,11 @@ import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
-import { useTheme } from "@mui/material/styles";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { SwitchComponent, TextField } from "@/Components/inputs";
+import { TextField } from "@/Components/inputs";
 import { usePatch, usePost } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
-import {
-	useMembers,
-	useMonitor,
-	useNotifications,
-	useSiteData,
-	useSites,
-	type BeaconSite,
-} from "@/saas/beacon/api";
+import { useMembers, useMonitor, useNotifications, useSites } from "@/saas/beacon/api";
 import { Card, DataTable, Note, PageHead, RANGES, Row } from "@/saas/beacon/ui";
 
 // One email field and its button: changing the alert address and inviting someone both use it
@@ -64,14 +56,12 @@ const EmailForm = ({
 	);
 };
 
-// The website's badge, where its down alerts go, and who is on the account. Changes are for admins.
+// Where the website's down alerts go, and who is on the account. Changes are for admins.
 export const Settings = () => {
 	const { t } = useTranslation();
-	const theme = useTheme();
 	const isAdmin = useIsAdmin();
 	const { hostname = "" } = useParams();
 	const site = useSites().data?.find((s) => s.hostname === hostname);
-	const { data: beacon, refetch: refetchBeacon } = useSiteData<BeaconSite>(hostname, "");
 	const monitor = useMonitor(site?.monitorId, RANGES[0]).data?.monitorData.monitor;
 	const { data: channels, refetch: refetchChannels } = useNotifications();
 	const { data: members, refetch: refetchMembers } = useMembers();
@@ -82,10 +72,6 @@ export const Settings = () => {
 		(c) => c.type === "email" && monitor?.notifications.includes(c.id)
 	);
 
-	const setBadge = async (credit: boolean) => {
-		await patch(`/saas/sites/${encodeURIComponent(hostname)}`, { credit });
-		refetchBeacon();
-	};
 	const changeEmail = async (address: string) => {
 		if (!alert) return;
 		if (await patch(`/notifications/${alert.id}`, { type: "email", address })) {
@@ -115,27 +101,6 @@ export const Settings = () => {
 				title={t("saas.beacon.settings.title")}
 				sub={t("saas.beacon.settings.lead")}
 			/>
-			<Card title={t("saas.beacon.settings.website")}>
-				<Row
-					title={t("saas.beacon.settings.badge")}
-					note={t("saas.beacon.settings.badgeNote")}
-				>
-					{beacon && (
-						<SwitchComponent
-							checked={beacon.credit}
-							disabled={!isAdmin}
-							onChange={(_, on) => setBadge(on)}
-							// on is green, as on the board: gold is kept for the logo and the main button
-							sx={{
-								"& .Mui-checked + .MuiSwitch-track": {
-									backgroundColor: theme.palette.success.main,
-								},
-							}}
-							slotProps={{ input: { "aria-label": t("saas.beacon.settings.badge") } }}
-						/>
-					)}
-				</Row>
-			</Card>
 			<Card title={t("saas.beacon.settings.alerts")}>
 				{!site?.monitorId ? (
 					<Note>{t("saas.beacon.status.noMonitor")}</Note>
