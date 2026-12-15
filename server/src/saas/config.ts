@@ -16,6 +16,8 @@ const saasEnvSchema = z
 		OIDC_TENANT_CLAIM: z.string().optional(), // ID token claim naming the customer; one customer = one team
 		OIDC_ROLE_CLAIM: z.string().optional(), // ID token claim holding roles; absent = everyone is a user
 		OIDC_ADMIN_ROLE: z.string().default("admin"),
+		// Provider user ids (sub) that sign in as the operator (the superadmin account), comma separated; the provider can never grant it
+		OIDC_OPERATOR_SUBJECTS: z.string().default(""),
 		OIDC_SCOPES: z.string().default("openid email profile"), // some providers add the customer or roles only when asked for by scope
 		// The Beacon dashboard: Beacon's API, connect (domain setup) and Zitadel's API for agencies. Each part is off without its settings.
 		BEACON_API_URL: z.url("BEACON_API_URL must be a valid URL").optional(),
@@ -44,6 +46,7 @@ export type OidcConfig = {
 	tenantClaim: string;
 	roleClaim?: string;
 	adminRole: string;
+	operatorSubjects: string[];
 	scopes: string;
 };
 
@@ -89,6 +92,9 @@ export const parseSaasConfig = (env: Record<string, string | undefined>): SaasCo
 						tenantClaim: parsed.OIDC_TENANT_CLAIM,
 						roleClaim: parsed.OIDC_ROLE_CLAIM,
 						adminRole: parsed.OIDC_ADMIN_ROLE,
+						operatorSubjects: parsed.OIDC_OPERATOR_SUBJECTS.split(",")
+							.map((s) => s.trim())
+							.filter(Boolean),
 						scopes: parsed.OIDC_SCOPES,
 					}
 				: null,

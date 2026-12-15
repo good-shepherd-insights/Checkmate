@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
+import { ProviderSignIn } from "@/saas/ProviderSignIn";
 import { Shell } from "@/saas/beacon/Shell";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
@@ -16,8 +17,12 @@ import { Uptime } from "@/saas/beacon/pages/Uptime";
 import { Websites } from "@/saas/beacon/pages/Websites";
 import { Welcome } from "@/saas/beacon/pages/Welcome";
 
-// Pages anyone may open, signed in or not (sign-in, and public status pages)
-const OPEN = ["/login", "/register", "/forgot-password", "/set-new-password", "/status"];
+// Checkmate's own sign-in pages: in hosted mode Beacon signs everyone in, so they never render
+const SIGN_IN = ["/login", "/register", "/forgot-password", "/set-new-password"];
+// Pages anyone may open, signed in or not (public status pages)
+const OPEN = ["/status"];
+const under = (pathname: string, paths: string[]) =>
+	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 // /beacon: the agency's clients, the first website, or the welcome when there is none yet
 const Home = () => {
@@ -54,11 +59,14 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const superadmin = useSelector(
 		(state: RootState) => state.auth.user?.role?.includes("superadmin") ?? false
 	);
-	const open = OPEN.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+	const signIn = under(pathname, SIGN_IN);
+	const open = signIn || under(pathname, OPEN);
 	const me = useMe(Boolean(hosted && signedIn && !open));
 
 	if (hosted === null) return null; // not known yet: nothing, rather than a screen in the wrong theme
-	if (!hosted || open) return children;
+	if (!hosted) return children;
+	if (signIn) return <ProviderSignIn />;
+	if (open) return children;
 	if (pathname === "/beacon" || pathname.startsWith("/beacon/"))
 		return (
 			<ProtectedRoute>

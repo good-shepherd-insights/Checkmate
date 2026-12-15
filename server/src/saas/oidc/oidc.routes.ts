@@ -37,6 +37,7 @@ export const oidcRoutes: RouteTable<IOidcController> = {
 				oidcErrors.signInFailed,
 				oidcErrors.noCustomer,
 				oidcErrors.otherCustomer,
+				oidcErrors.notOperator,
 				oidcErrors.emailInUse,
 				userErrors.notFound,
 			],

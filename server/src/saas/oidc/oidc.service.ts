@@ -97,7 +97,7 @@ export class OidcService implements IOidcService {
 
 	finish = async (callbackQuery: string, pending: string | undefined, ip?: string) => {
 		const settings = this.settingsService.getSettings();
-		const { redirectUri, tenantClaim, roleClaim, adminRole } = this.oidc();
+		const { redirectUri, tenantClaim, roleClaim, adminRole, operatorSubjects } = this.oidc();
 
 		let claims: client.IDToken;
 		let accessToken: string;
@@ -125,12 +125,16 @@ export class OidcService implements IOidcService {
 			});
 		}
 
-		const customer = claims[tenantClaim];
-		if (typeof customer !== "string" || customer === "") throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
-
-		const email = typeof claims.email === "string" ? claims.email : await this.emailFromUserInfo(accessToken, claims.sub);
-		const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole) ? ["admin"] : ["user"];
-		const user = await runAsSystem(() => this.provision(customer, claims, email, role));
+		let user: UserResponse;
+		if (operatorSubjects.includes(claims.sub)) {
+			user = await runAsSystem(this.operator);
+		} else {
+			const email = typeof claims.email === "string" ? claims.email : await this.emailFromUserInfo(accessToken, claims.sub);
+			const customer = claims[tenantClaim];
+			if (typeof customer !== "string" || customer === "") throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
+			const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole) ? ["admin"] : ["user"];
+			user = await runAsSystem(() => this.provision(customer, claims, email, role));
+		}
 		this.logger.info({ userId: user.id, teamId: user.teamId }, "Signed in with the provider");
 		await this.auditLogService.record({ teamId: user.teamId, action: "sign-in", actorId: user.id, ip });
 		return { token: this.userService.issueToken({ ...user, avatarImage: "" }, settings), idToken };
@@ -148,6 +152,14 @@ export class OidcService implements IOidcService {
 		const info = await client.fetchUserInfo(await this.config(), accessToken, sub);
 		if (typeof info.email !== "string") throw new AppError(oidcErrors.signInFailed, { message: "The provider sent no email", service: SERVICE_NAME });
 		return info.email;
+	};
+
+	// A listed provider account is the operator: it signs in as the installation's superadmin, whatever its email or org
+	// shortcut: reads every user to find the superadmin; fine at sign-in rate, add a repository lookup if users reach many thousands
+	private operator = async (): Promise<UserResponse> => {
+		const superadmin = (await this.usersRepository.findAll()).find((user) => user.role.includes("superadmin"));
+		if (!superadmin) throw new AppError(oidcErrors.notOperator, { service: SERVICE_NAME });
+		return superadmin;
 	};
 
 	// One customer = one team, made on its first sign-in. The provider decides the role on every sign-in, never superadmin.

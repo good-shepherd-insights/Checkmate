@@ -8,8 +8,14 @@ import { AppError } from "@/utils/AppError.js";
 
 const SERVICE_NAME = "saasSignInGuard";
 
-// Mounted ahead of upstream's password sign-in and recovery routes; the request runs as system here
-export const createSignInGuard = (usersRepository: IUsersRepository, identities: IdentitiesRepository, auditLogService: IAuditLogService) => {
+// Mounted ahead of upstream's password sign-in, recovery and register routes; the request runs as system here.
+// providerOnly (sign-in provider configured): everyone, the operator too, signs in through the provider, so passwords are refused.
+export const createSignInGuard = (
+	usersRepository: IUsersRepository,
+	identities: IdentitiesRepository,
+	auditLogService: IAuditLogService,
+	providerOnly: boolean
+) => {
 	const findUser = async (email: unknown): Promise<User | null> => {
 		if (typeof email !== "string") return null;
 		return usersRepository.findByEmail(email).catch(() => null); // unknown email: upstream answers as usual
@@ -17,7 +23,7 @@ export const createSignInGuard = (usersRepository: IUsersRepository, identities:
 
 	// Provider accounts have no usable password; removing someone at the provider must end their access
 	const refuseProviderAccount = async (user: User | null) => {
-		if (user && (await identities.isLinked(user.id))) throw new AppError(saasErrors.signInWithProvider, { service: SERVICE_NAME });
+		if (providerOnly || (user && (await identities.isLinked(user.id)))) throw new AppError(saasErrors.signInWithProvider, { service: SERVICE_NAME });
 	};
 
 	const passwordSignIn: RequestHandler = async (req, res, next) => {
@@ -37,5 +43,11 @@ export const createSignInGuard = (usersRepository: IUsersRepository, identities:
 		next();
 	};
 
-	return { passwordSignIn, recovery };
+	// Registering stays open only to make the first account (the operator's), which then links on its first provider sign-in
+	const register: RequestHandler = async (_req, _res, next) => {
+		if (providerOnly && (await usersRepository.findSuperAdmin())) throw new AppError(saasErrors.signInWithProvider, { service: SERVICE_NAME });
+		next();
+	};
+
+	return { passwordSignIn, recovery, register };
 };

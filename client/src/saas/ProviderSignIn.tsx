@@ -1,14 +1,16 @@
 import { useEffect } from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button } from "@/Components/inputs";
-import { NoticeBanner } from "@/Components/design-elements";
 import { setAuthState } from "@/Features/Auth/authSlice";
 import { BASE_URL } from "@/Utils/ApiClient";
 import type { User } from "@/Types/User";
 import { useSignInStatus } from "@/saas/beacon/api";
+import { Card } from "@/saas/beacon/ui";
+import { LAYOUT } from "@/Utils/Theme/constants";
 import "@/saas/i18n";
 
 const KNOWN_ERRORS = ["401", "403", "409"];
@@ -26,14 +28,13 @@ const userOf = (token: string): User => {
 const START = `${BASE_URL}/auth/oidc/start`;
 // Set while this tab is signed in through Beacon; finding it on /login means the user just logged out
 const ID_TOKEN = "beacon.idToken";
-// Hides the page's own password form: customers sign in only through Beacon
-const hideForm = { display: "contents", "&& ~ *": { display: "none" } }; // &&: beats MUI's own one-class display rules
 
 /**
- * Hosted mode has no sign-in page of its own: /login goes straight to Beacon, which signs a live Beacon session in
- * without a screen. After a logout it ends the Beacon session first, so the logout sticks. The page stays only to
- * show why the last try failed, and at /login?operator for the operator's password login. Nothing when hosted mode is off.
- * The server's sign-in callback returns here with the session token in the URL fragment.
+ * Hosted mode's /login, /register, /forgot-password and /set-new-password (SaasRoutes renders this in their place):
+ * Checkmate's own forms never show, the operator's included. It goes straight to Beacon, which signs a live Beacon
+ * session in without a screen; after a logout it ends the Beacon session first, so the logout sticks. It shows a
+ * screen only to say why the last try failed. The server's sign-in callback returns here with the session token in
+ * the URL fragment.
  */
 export const ProviderSignIn = () => {
 	const { t } = useTranslation();
@@ -45,8 +46,7 @@ export const ProviderSignIn = () => {
 	const token = fragment.get("token");
 	const idToken = fragment.get("idToken");
 	const error = params.get("signInError");
-	const operator = params.has("operator");
-	const redirect = hosted && !token && !error && !operator;
+	const redirect = hosted && !token && !error;
 
 	useEffect(() => {
 		if (!token) return;
@@ -74,24 +74,33 @@ export const ProviderSignIn = () => {
 		);
 	}, [redirect, logoutUrl]);
 
-	if (operator || hosted === false) return null; // false only when the server says so
+	if (!error) return null; // on its way to Beacon
 	return (
-		<Box sx={hideForm}>
-			{error && (
-				<>
-					<NoticeBanner severity="error">
-						<strong>{t("saas.signIn.error.title")}</strong>
-						<br />
-						{t(`saas.signIn.error.${KNOWN_ERRORS.includes(error) ? error : "other"}`)}
-					</NoticeBanner>
+		<Box
+			width="100%"
+			maxWidth={440}
+			mx="auto"
+			my={LAYOUT.XL}
+		>
+			<Card>
+				<Typography
+					variant="h1"
+					component="h1"
+				>
+					{t("saas.signIn.error.title")}
+				</Typography>
+				<Typography variant="subtitle1">
+					{t(`saas.signIn.error.${KNOWN_ERRORS.includes(error) ? error : "other"}`)}
+				</Typography>
+				<Box>
 					<Button
 						variant="contained"
 						href={START}
 					>
 						{t("saas.signIn.button")}
 					</Button>
-				</>
-			)}
+				</Box>
+			</Card>
 		</Box>
 	);
 };

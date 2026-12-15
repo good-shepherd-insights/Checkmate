@@ -66,6 +66,7 @@ const oidcConfig = () => ({
 	tenantClaim: TENANT_CLAIM,
 	roleClaim: ROLE_CLAIM,
 	adminRole: "admin",
+	operatorSubjects: ["op-1"],
 	scopes: "openid email profile",
 });
 
@@ -197,7 +198,7 @@ describe("Sign in with the OIDC provider", () => {
 
 	it("refuses password sign-in and recovery for provider accounts, and leaves password accounts alone", async () => {
 		await finish(ada);
-		const guard = createSignInGuard(users, identities, auditLogService);
+		const guard = createSignInGuard(users, identities, auditLogService, false);
 		const res = { on: () => {} } as never;
 		await expect(guard.passwordSignIn({ body: { email: ada.email } } as never, res, () => {})).rejects.toMatchObject({ status: 401 });
 		await expect(guard.recovery({ body: { email: ada.email } } as never, res, () => {})).rejects.toMatchObject({ status: 401 });
@@ -213,5 +214,52 @@ describe("Sign in with the OIDC provider", () => {
 		let passed = false;
 		await guard.passwordSignIn({ body: { email: "pw@acme.test" } } as never, res, () => (passed = true));
 		expect(passed).toBe(true);
+	});
+
+	it("signs the listed operator account in as the superadmin, whatever its email or customer", async () => {
+		const op = await UserModel.create({
+			firstName: "O",
+			lastName: "P",
+			email: "op@host.test",
+			password: "x",
+			role: ["superadmin"],
+			teamId: new mongoose.Types.ObjectId(),
+		});
+		const signedIn = jwt.verify(await finish({ ...ada, sub: "op-1" }), JWT_SECRET) as Record<string, unknown>;
+		expect([signedIn.id, signedIn.role]).toEqual([String(op._id), ["superadmin"]]);
+		expect(await CustomerModel.countDocuments({})).toBe(0); // no customer team made for the operator
+	});
+
+	it("refuses the listed operator account when there is no superadmin yet, and never makes an unlisted one superadmin", async () => {
+		await expect(finish({ sub: "op-1", email: "op@host.test" })).rejects.toMatchObject({ status: 403 });
+		await UserModel.create({
+			firstName: "O",
+			lastName: "P",
+			email: "op@host.test",
+			password: "x",
+			role: ["superadmin"],
+			teamId: new mongoose.Types.ObjectId(),
+		});
+		const notListed = jwt.verify(await finish({ ...ada, sub: "someone" }), JWT_SECRET) as Record<string, unknown>;
+		expect(notListed.role).toEqual(["user"]);
+	});
+
+	it("with the provider on, refuses every password sign-in and recovery, and registering once an operator exists", async () => {
+		const guard = createSignInGuard(users, identities, auditLogService, true);
+		const res = { on: () => {} } as never;
+		let registered = false;
+		await guard.register({ body: {} } as never, res, () => (registered = true));
+		expect(registered).toBe(true); // the first account, the operator's
+		await UserModel.create({
+			firstName: "O",
+			lastName: "P",
+			email: "op@host.test",
+			password: "x",
+			role: ["superadmin"],
+			teamId: new mongoose.Types.ObjectId(),
+		});
+		await expect(guard.passwordSignIn({ body: { email: "op@host.test" } } as never, res, () => {})).rejects.toMatchObject({ status: 401 });
+		await expect(guard.recovery({ body: { email: "op@host.test" } } as never, res, () => {})).rejects.toMatchObject({ status: 401 });
+		await expect(guard.register({ body: {} } as never, res, () => {})).rejects.toMatchObject({ status: 401 });
 	});
 });

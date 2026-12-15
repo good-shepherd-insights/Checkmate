@@ -61,7 +61,7 @@ export const saas = {
 		const customers = new CustomersRepository();
 		const identities = new IdentitiesRepository();
 		const auditLogService = new AuditLogService(new MongoAuditLogsRepository(), logger);
-		const signInGuard = createSignInGuard(usersRepository, identities, auditLogService);
+		const signInGuard = createSignInGuard(usersRepository, identities, auditLogService, saasConfig.oidc !== null);
 		const oidcService = new OidcService(
 			saasConfig.oidc,
 			settingsService,
@@ -76,6 +76,7 @@ export const saas = {
 		app.use("/api/v1", createAuditChanges(auditLogService));
 		app.post("/api/v1/auth/login", signInGuard.passwordSignIn);
 		app.post("/api/v1/auth/recovery/request", signInGuard.recovery);
+		app.post("/api/v1/auth/register", signInGuard.register);
 		app.use(
 			"/api/v1/auth/oidc",
 			authApiLimiter,
