@@ -85,8 +85,9 @@ export const createAgency = (
 	router.post("/agency/clients", requireAgency, requireAdmin, async (req, res) => {
 		const { name, email } = newCustomer.parse(req.body);
 		const own = (await home(req)) as Customer;
-		const orgId = await zitadel.createCustomer(name, email);
+		const orgId = await zitadel.createOrg(name);
 		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId));
+		await zitadel.setUp(orgId, name, email);
 		send(res, { teamId: client.teamId, name }, "Client added. Their admin gets an email to sign in.");
 	});
 

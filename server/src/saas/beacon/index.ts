@@ -63,6 +63,9 @@ export const mountBeacon = (
 		const { externalId, hostname, monitorId, pagespeedMonitorId } = linkSiteBody.parse(req.body);
 		const customer = await runAsSystem(() => customers.findOrCreate(externalId));
 		await beacon.get(hostname); // must exist on Beacon
+		const linked = await runAsSystem(() => SiteModel.findOne({ hostname }, { teamId: 1 }).lean());
+		if (linked && String(linked.teamId) !== customer.teamId)
+			throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });
 		const site = await runAsSystem(() =>
 			SiteModel.findOneAndUpdate(
 				{ hostname },

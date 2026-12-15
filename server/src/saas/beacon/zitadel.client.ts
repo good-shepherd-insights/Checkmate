@@ -14,10 +14,10 @@ type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string 
  * Its token is a service user that may create organizations and grant the Checkmate project to them.
  */
 export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
-	const call = <T>(path: string, body?: unknown, orgId?: string) => {
+	const call = <T>(path: string, body?: unknown, orgId?: string, method = body === undefined ? "GET" : "POST") => {
 		if (!config) throw new AppError(saasErrors.notConfigured, { message: "Zitadel is not set up", service: "zitadel" });
 		return callJson<T>("Zitadel", `${config.url}${path}`, {
-			method: body === undefined ? "GET" : "POST",
+			method,
 			body: body === undefined ? undefined : JSON.stringify(body),
 			headers: orgId ? { "x-zitadel-orgid": orgId } : {},
 			token: config.token,
@@ -41,24 +41,21 @@ export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
 		orgName: async (orgId: string) =>
 			(await call<{ result?: { name: string }[] }>("/v2/organizations/_search", { queries: [{ idQuery: { id: orgId } }] })).result?.[0]?.name ?? null,
 
+		// A new customer's organization. Link it before setUp, so a failed step there never leaves it unlinked
+		createOrg: async (name: string) => (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId,
+
 		/**
-		 * A new customer: its organization with the Beacon sign-in wording (an organization's wording does not inherit
+		 * A new customer's organization made ready: the Beacon sign-in wording (an organization's wording does not inherit
 		 * the instance's), the Checkmate project granted to it, and its first admin, who gets an email to sign in.
 		 */
-		createCustomer: async (name: string, email: string) => {
-			const { organizationId } = await call<{ organizationId: string }>("/v2/organizations", { name });
+		setUp: async (organizationId: string, name: string, email: string) => {
 			const wording = await call<{ translations: unknown }>("/v2/settings/hosted_login_translation?instance=true&locale=en");
-			await callJson("Zitadel", `${config?.url}/v2/settings/hosted_login_translation`, {
-				method: "PUT",
-				body: JSON.stringify({ organizationId, locale: "en", translations: wording.translations }),
-				token: config?.token ?? "",
-			});
+			await call("/v2/settings/hosted_login_translation", { organizationId, locale: "en", translations: wording.translations }, undefined, "PUT");
 			const { grantId } = await call<{ grantId: string }>(`/management/v1/projects/${projectId()}/grants`, {
 				grantedOrgId: organizationId,
 				roleKeys: [ADMIN_ROLE],
 			});
 			await invite(organizationId, email, name, true, grantId);
-			return organizationId;
 		},
 
 		members: async (orgId: string): Promise<Member[]> => {

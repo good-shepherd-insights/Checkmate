@@ -6,6 +6,7 @@ export const saasErrors = {
 	operatorOnly: { status: 403, description: "Only the operator can do this" },
 	operatorTokenInvalid: { status: 401, description: "Invalid operator token" },
 	siteNotFound: { status: 404, description: "Website not found" },
+	siteTaken: { status: 409, description: "This website belongs to another customer" },
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist
 	clientNotFound: { status: 404, description: "Client not found" },
 	notConfigured: { status: 503, description: "This part of Beacon is not set up on this server" },

@@ -6,6 +6,7 @@ import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
 import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
+import { AppError } from "@/utils/AppError.js";
 
 const hostParam = z.object({ hostname: z.string().min(1).max(253) });
 const daysQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
@@ -80,7 +81,10 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 		const hostname = await owned(req);
 		const site = await SiteModel.findOne({ hostname });
 		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId])
-			if (monitorId) await services.monitorService.deleteMonitor({ teamId: String(req.user?.teamId), monitorId: String(monitorId) });
+			if (monitorId)
+				await services.monitorService.deleteMonitor({ teamId: String(req.user?.teamId), monitorId: String(monitorId) }).catch((error: unknown) => {
+					if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
+				});
 		await SiteModel.deleteOne({ hostname });
 		send(res, { hostname }, "Website removed");
 	});

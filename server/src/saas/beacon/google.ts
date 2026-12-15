@@ -4,10 +4,9 @@ import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconConfig } from "@/saas/config.js";
 import { ownedHostname } from "@/saas/beacon/site.model.js";
-import { requireAdmin } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
-import { send } from "@/saas/beacon/http.js";
+import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 
 const SERVICE_NAME = "google";
@@ -83,7 +82,7 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 
 	// shortcut: access tokens and page inspections live in this process's memory; a restart fetches them again
 	const accessTokens = new Map<string, { token: string; until: number }>();
-	const inspections = new Map<string, { pages: Inspection[]; until: number }>();
+	const inspections = new Map<string, { page: Inspection; until: number }>();
 
 	const accessToken = async (teamId: string) => {
 		const cached = accessTokens.get(teamId);
@@ -119,32 +118,31 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 	const siteUrl = (property: string) => `${GSC_URL}/sites/${encodeURIComponent(property)}`;
 	const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
+	// Each page's answer is cached on its own, so a changed page list asks Google only about the new pages
 	const inspect = async (teamId: string, property: string, hostname: string, paths: string[]) => {
-		const key = `${teamId}:${hostname}`;
-		const cached = inspections.get(key);
-		if (cached && cached.until > Date.now()) return cached.pages;
-		const pages: Inspection[] = [];
-		for (let i = 0; i < paths.length; i += INSPECT_CONCURRENCY) {
-			const batch = await Promise.all(
-				paths.slice(i, i + INSPECT_CONCURRENCY).map(async (path) => {
+		const key = (path: string) => `${teamId}:${hostname}${path}`;
+		const fresh = (path: string) => (inspections.get(key(path))?.until ?? 0) > Date.now();
+		const missing = paths.filter((path) => !fresh(path));
+		for (let i = 0; i < missing.length; i += INSPECT_CONCURRENCY) {
+			await Promise.all(
+				missing.slice(i, i + INSPECT_CONCURRENCY).map(async (path) => {
 					const { inspectionResult } = await gsc<{ inspectionResult?: { indexStatusResult?: Record<string, string> } }>(teamId, INSPECT_URL, {
 						inspectionUrl: `https://${hostname}${path}`,
 						siteUrl: property,
 					});
 					const r = inspectionResult?.indexStatusResult ?? {};
-					return {
+					const page = {
 						path,
 						verdict: r.verdict ?? null,
 						coverage: r.coverageState ?? null,
 						lastCrawl: r.lastCrawlTime ?? null,
 						crawledAs: r.crawledAs ?? null,
 					};
+					inspections.set(key(path), { page, until: Date.now() + INSPECT_TTL_MS });
 				})
 			);
-			pages.push(...batch);
 		}
-		inspections.set(key, { pages, until: Date.now() + INSPECT_TTL_MS });
-		return pages;
+		return paths.map((path) => (inspections.get(key(path)) as { page: Inspection }).page);
 	};
 
 	const router = Router();

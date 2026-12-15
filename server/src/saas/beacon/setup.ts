@@ -115,7 +115,12 @@ export const createSetup = (
 						try {
 							await SiteModel.updateOne({ _id: site._id }, { $set: { hostname } }); // unique: one owner per website
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
-							const monitorId = site.monitorId ? String(site.monitorId) : await turnOnMonitor(teamId, String(site.userId), hostname);
+							let monitorId = site.monitorId ? String(site.monitorId) : null;
+							if (!monitorId) {
+								monitorId = await turnOnMonitor(teamId, String(site.userId), hostname);
+								// kept now, so a later step failing and connect retrying never makes a second monitor and alert
+								await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
+							}
 							const pagespeedMonitorId = site.pagespeedMonitorId
 								? String(site.pagespeedMonitorId)
 								: await turnOnPageSpeed(teamId, String(site.userId), hostname);
