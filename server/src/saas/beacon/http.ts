@@ -11,9 +11,9 @@ export const callJson = async <T>(service: string, url: string, init: RequestIni
 	let res: Response;
 	try {
 		res = await fetch(url, {
+			signal: AbortSignal.timeout(TIMEOUT_MS), // a caller may pass a longer one
 			...rest,
 			headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...rest.headers },
-			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
 	} catch (error) {
 		throw new AppError(saasErrors.upstreamFailed, { message: `${service} did not answer`, service, details: { error } });

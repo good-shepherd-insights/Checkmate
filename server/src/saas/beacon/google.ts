@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from "express";
+import * as client from "openid-client";
 import { Schema, model, type Types } from "mongoose";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
@@ -6,14 +7,12 @@ import type { BeaconConfig } from "@/saas/config.js";
 import { ownedHostname } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
-import { requireAdmin, send } from "@/saas/beacon/http.js";
+import { callJson, requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 
 const SERVICE_NAME = "google";
 const SCOPES = "openid email https://www.googleapis.com/auth/webmasters.readonly";
-const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
+const ISSUER = new URL("https://accounts.google.com");
 const GSC_URL = "https://www.googleapis.com/webmasters/v3";
 const INSPECT_URL = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
 const TIMEOUT_MS = 60_000; // URL inspection takes seconds; a slow search query tens of seconds
@@ -59,25 +58,18 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 		return config;
 	};
 
-	const google = async <T>(url: string, init: RequestInit = {}): Promise<{ status: number; body: T }> => {
-		try {
-			const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
-			const text = await res.text();
-			return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
-		} catch (error) {
-			throw new AppError(saasErrors.upstreamFailed, { message: "Google did not answer", service: SERVICE_NAME, details: { error } });
-		}
-	};
-	const failed = (status: number) =>
-		new AppError(saasErrors.upstreamFailed, { message: `Google answered ${status}`, service: SERVICE_NAME, details: { status } });
+	const upstream = (error: unknown) =>
+		new AppError(saasErrors.upstreamFailed, { message: "Google did not answer", service: SERVICE_NAME, details: { error } });
 
-	const tokenRequest = (params: Record<string, string>) => {
+	// Google speaks OpenID Connect, so openid-client (as oidc/ uses for sign-in) does consent, token refresh and revocation
+	let discovered: Promise<client.Configuration> | null = null;
+	const oauth = () => {
 		const { clientId, clientSecret } = required();
-		return google<{ access_token?: string; refresh_token?: string; id_token?: string; error?: string }>(TOKEN_URL, {
-			method: "POST",
-			headers: { "content-type": "application/x-www-form-urlencoded" },
-			body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...params }),
+		discovered ??= client.discovery(ISSUER, clientId, clientSecret).catch((error: unknown) => {
+			discovered = null; // try again on the next call
+			throw upstream(error);
 		});
+		return discovered;
 	};
 
 	// shortcut: access tokens and page inspections live in this process's memory; a restart fetches them again
@@ -89,23 +81,26 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 		if (cached && cached.until > Date.now()) return cached.token;
 		const row = await GoogleModel.findOne({}).lean();
 		if (!row) throw new AppError(saasErrors.googleNotConnected, { service: SERVICE_NAME });
-		const { status, body } = await tokenRequest({ grant_type: "refresh_token", refresh_token: crypto.decrypt(row.refreshToken) });
-		if (body?.error === "invalid_grant") throw new AppError(saasErrors.googleLost, { service: SERVICE_NAME });
-		if (status !== 200 || !body?.access_token) throw failed(status);
-		accessTokens.set(teamId, { token: body.access_token, until: Date.now() + 50 * 60_000 });
-		return body.access_token;
+		try {
+			const tokens = await client.refreshTokenGrant(await oauth(), crypto.decrypt(row.refreshToken));
+			accessTokens.set(teamId, { token: tokens.access_token, until: Date.now() + 50 * 60_000 });
+			return tokens.access_token;
+		} catch (error) {
+			if (error instanceof client.ResponseBodyError && error.error === "invalid_grant")
+				throw new AppError(saasErrors.googleLost, { service: SERVICE_NAME });
+			throw error instanceof AppError ? error : upstream(error);
+		}
 	};
 
-	const gsc = async <T>(teamId: string, url: string, body?: unknown) => {
-		const res = await google<T>(url, {
+	const gsc = async <T>(teamId: string, url: string, body?: unknown) =>
+		callJson<T>("Google", url, {
 			method: body ? "POST" : "GET",
-			headers: { authorization: `Bearer ${await accessToken(teamId)}`, "content-type": "application/json" },
 			body: body ? JSON.stringify(body) : undefined,
+			token: await accessToken(teamId),
+			signal: AbortSignal.timeout(TIMEOUT_MS),
+		}).catch((error: unknown) => {
+			throw error instanceof AppError && error.details?.status === 401 ? new AppError(saasErrors.googleLost, { service: SERVICE_NAME }) : error;
 		});
-		if (res.status === 401) throw new AppError(saasErrors.googleLost, { service: SERVICE_NAME });
-		if (res.status !== 200) throw failed(res.status);
-		return res.body;
-	};
 
 	// The Search Console property for a hostname: the domain property, or the site's own URL
 	const propertyOf = async (teamId: string, hostname: string) => {
@@ -156,26 +151,26 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 
 	// Where to send the browser to connect Google; it comes back to the callback, then to the site's Google page
 	router.get("/start", requireAdmin, async (req, res) => {
-		const { clientId, redirectUri } = required();
 		const hostname = await ownedHostname(startQuery.parse(req.query).hostname);
 		const state = crypto.encrypt(JSON.stringify({ teamId: teamOf(req), userId: String(req.user?.id), hostname, exp: Date.now() + STATE_TTL_MS }));
-		const params = new URLSearchParams({
-			client_id: clientId,
-			redirect_uri: redirectUri,
-			response_type: "code",
+		const url = client.buildAuthorizationUrl(await oauth(), {
+			redirect_uri: required().redirectUri,
 			scope: SCOPES,
 			access_type: "offline",
 			prompt: "consent", // a refresh token every time, also when connecting again
 			include_granted_scopes: "true",
 			state,
 		});
-		send(res, { url: `${AUTH_URL}?${params}` });
+		send(res, { url: url.href });
 	});
 
 	router.delete("/", requireAdmin, async (req, res) => {
 		const row = await GoogleModel.findOneAndDelete({});
 		accessTokens.delete(teamOf(req));
-		if (row) await google(`${REVOKE_URL}?token=${encodeURIComponent(crypto.decrypt(row.refreshToken))}`, { method: "POST" }).catch(() => null);
+		if (row)
+			await oauth()
+				.then((config) => client.tokenRevocation(config, crypto.decrypt(row.refreshToken)))
+				.catch(() => null);
 		send(res, null, "Google disconnected");
 	});
 
@@ -235,16 +230,24 @@ export const createGoogle = (config: BeaconConfig["google"], services: Pick<ApiS
 			return back(null, "failed");
 		}
 		if (parsed.exp < Date.now() || error || !code) return back(parsed.hostname, error === "access_denied" ? "cancelled" : "failed");
-		const { status, body } = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: required().redirectUri });
-		if (status !== 200 || !body?.refresh_token || !body.id_token) return back(parsed.hostname, "failed");
-		// The id token comes straight from Google's token endpoint over TLS, so its claims are read without a signature check
-		const { email } = JSON.parse(Buffer.from(body.id_token.split(".")[1] ?? "", "base64url").toString()) as { email?: string };
+		// openid-client checks the id token's signature and audience; the state was checked by decrypting it above
+		const currentUrl = new URL(required().redirectUri);
+		currentUrl.search = req.originalUrl.split("?")[1] ?? "";
+		const tokens = await oauth()
+			.then((config) => client.authorizationCodeGrant(config, currentUrl, { expectedState: state }))
+			.catch(() => null);
+		const refreshToken = tokens?.refresh_token;
+		if (!refreshToken) return back(parsed.hostname, "failed");
+		const email = tokens.claims()?.email;
 		await runAsTeam(
 			parsed.teamId,
 			() =>
 				GoogleModel.findOneAndUpdate(
 					{},
-					{ $set: { email: email ?? "", refreshToken: crypto.encrypt(body.refresh_token as string) }, $setOnInsert: { teamId: parsed.teamId } },
+					{
+						$set: { email: typeof email === "string" ? email : "", refreshToken: crypto.encrypt(refreshToken) },
+						$setOnInsert: { teamId: parsed.teamId },
+					},
 					{ upsert: true }
 				),
 			parsed.userId
