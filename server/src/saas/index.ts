@@ -79,7 +79,8 @@ export const saas = {
 		app.post("/api/v1/auth/register", signInGuard.register);
 		app.use(
 			"/api/v1/auth/oidc",
-			authApiLimiter,
+			// every page asks GET /auth/oidc whether hosted mode is on: only the sign-in steps count against the auth limit
+			(req, res, next) => (req.method === "GET" && req.path === "/" ? next() : authApiLimiter(req, res, next)),
 			buildRouter(oidcRoutes, new OidcController(oidcService, saasConfig.oidc, settingsService, logger), auth)
 		);
 
