@@ -8,6 +8,7 @@ import { formatNumber } from "@/Utils/FormatUtils";
 import type { Crawlers } from "@/saas/beacon/api";
 import { Dot } from "@/saas/beacon/ui";
 import { LAYOUT } from "@/Utils/Theme/constants";
+import { dateAxis } from "@/saas/beacon/chartAxis";
 
 const SERIES = ["search", "ai", "other"] as const;
 const CHART_HEIGHT = 240;
@@ -55,15 +56,12 @@ export const CrawlerChart = ({ daily }: { daily: Crawlers["daily"] }) => {
 				>
 					<XAxis
 						dataKey="day"
-						tickFormatter={(day: string) => formatDate(day, "dateShort")}
-						ticks={rows.length ? [rows[0].day, rows[rows.length - 1].day] : []}
-						interval="preserveStartEnd"
-						tickLine={false}
-						axisLine={{ stroke: theme.palette.divider }}
-						tick={{
-							fill: theme.palette.text.secondary,
-							fontSize: theme.typography.body2.fontSize,
-						}}
+						{...dateAxis(
+							theme,
+							(day) => formatDate(day, "dateShort"),
+							rows[0]?.day,
+							rows.at(-1)?.day
+						)}
 					/>
 					<Tooltip
 						cursor={{ fill: theme.palette.action.selected }}

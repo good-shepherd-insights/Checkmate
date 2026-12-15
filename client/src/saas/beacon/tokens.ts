@@ -14,6 +14,7 @@ export const tokens = {
 	goldHover: "#e5a10f",
 	up: { mark: "#1f8a57", bg: "#e6f4ec", text: "#1a6b45" },
 	down: { mark: "#8f0d22", bg: "#f9e3e6", text: "#8f0d22" },
+	attention: { mark: "#a63a12", bg: "#fdeae2", text: "#a63a12" }, // needs a look, but nothing is down (PageSpeed bands)
 	focus: "#2b519c",
 	series: { search: "#2b519c", ai: "#bf7b00", other: "#008971" }, // validated chart palette
 	radius: 3,

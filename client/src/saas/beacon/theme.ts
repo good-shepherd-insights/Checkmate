@@ -44,6 +44,12 @@ const beaconTheme = createTheme(
 			...lightPalette.signal,
 			success: { bg: t.up.bg, text: t.up.text, border: t.up.bg, mark: t.up.mark },
 			error: { bg: t.down.bg, text: t.down.text, border: t.down.bg, mark: t.down.mark },
+			warning: {
+				bg: t.attention.bg,
+				text: t.attention.text,
+				border: t.attention.bg,
+				mark: t.attention.mark,
+			},
 			neutral: { bg: t.quiet, text: t.ink, border: t.quiet, mark: t.outline },
 			info: { ...lightPalette.signal.info, mark: t.focus, text: t.focus },
 		},

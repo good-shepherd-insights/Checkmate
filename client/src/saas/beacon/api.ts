@@ -7,7 +7,7 @@ import { useGet } from "@/Hooks/UseApi";
 import { post } from "@/Utils/ApiClient";
 import type { ApiResponse } from "@/Hooks/UseApi";
 import type { User } from "@/Types/User";
-import type { MonitorDetailsResponse } from "@/Types/Monitor";
+import type { MonitorDetailsResponse, PageSpeedDetailsResponse } from "@/Types/Monitor";
 import type { IncidentsResponse } from "@/Types/Incident";
 import type { Notification } from "@/Types/Notification";
 import type { Range } from "@/saas/beacon/ui";
@@ -111,6 +111,16 @@ export const useMonitor = (monitorId: string | null | undefined, range: Range) =
 			refreshInterval: 60_000,
 			keepPreviousData: true,
 		}
+	);
+
+// The site's PageSpeed monitor (Google Lighthouse, as a phone), through Checkmate's own route
+export const usePageSpeed = (monitorId: string | null | undefined, range: Range) =>
+	useGet<PageSpeedDetailsResponse>(
+		monitorId
+			? `/monitors/pagespeed/details/${monitorId}?dateRange=${range.checkmate}`
+			: null,
+		undefined,
+		{ keepPreviousData: true }
 	);
 
 // Pages Beacon refreshed that answered without an error

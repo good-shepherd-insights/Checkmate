@@ -145,7 +145,7 @@ export const Kpi = ({
 }: {
 	label: string;
 	value: ReactNode;
-	note?: string;
+	note?: ReactNode;
 }) => (
 	<Stack
 		component={Paper}
@@ -154,13 +154,25 @@ export const Kpi = ({
 	>
 		<Typography variant="body2">{label}</Typography>
 		<Typography variant="h3">{value ?? PLACEHOLDER}</Typography>
-		{note && <Typography variant="body2">{note}</Typography>}
+		{note && (
+			<Typography
+				variant="body2"
+				component="div"
+			>
+				{note}
+			</Typography>
+		)}
 	</Stack>
 );
 
-export type Tone = "up" | "down" | "quiet";
-const toneOf = (theme: Theme, tone: Tone) =>
-	theme.palette.signal[tone === "up" ? "success" : tone === "down" ? "error" : "neutral"];
+export type Tone = "up" | "down" | "attention" | "quiet";
+const SIGNAL = {
+	up: "success",
+	down: "error",
+	attention: "warning",
+	quiet: "neutral",
+} as const;
+const toneOf = (theme: Theme, tone: Tone) => theme.palette.signal[SIGNAL[tone]];
 
 // Status is never colour alone: always the word, and a dot
 export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) => {

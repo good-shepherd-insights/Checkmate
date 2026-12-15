@@ -8,6 +8,8 @@ import { formatDuration } from "@/Utils/TimeUtils";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import {
 	useMonitor,
+	useGoogle,
+	usePageSpeed,
 	useSiteData,
 	useSites,
 	visitsOf,
@@ -30,6 +32,7 @@ import {
 	type Range,
 } from "@/saas/beacon/ui";
 import { CrawlerChart } from "@/saas/beacon/CrawlerChart";
+import { PageSpeedCard } from "@/saas/beacon/pagespeed";
 import { useCrawlerColumns, usePageColumns } from "@/saas/beacon/columns";
 import { useMonitorStatus } from "@/saas/beacon/status";
 
@@ -49,6 +52,8 @@ export const Overview = () => {
 		`/crawlers?days=${range.days}`
 	);
 	const { data: renders } = useSiteData<Renders>(hostname, "/renders");
+	const { data: pagespeed } = usePageSpeed(site?.pagespeedMonitorId, range);
+	const { data: google } = useGoogle();
 	const status = useMonitorStatus(site?.monitorId, monitor);
 	const ready = pagesReady(renders);
 	const top = [...(crawlers?.crawlers ?? [])].sort((a, b) => b.requests - a.requests);
@@ -134,9 +139,27 @@ export const Overview = () => {
 							title={t("saas.beacon.overview.pages")}
 							note={t("saas.beacon.overview.pagesNote")}
 						/>
+						<Step
+							state={google?.email ? "done" : "todo"}
+							title={t("saas.beacon.overview.google")}
+							note={t("saas.beacon.overview.googleNote")}
+						/>
 					</Stack>
+					{google?.available && !google.email && (
+						<Button
+							component={RouterLink}
+							to={`/beacon/${hostname}/google`}
+							variant="contained"
+						>
+							{t("saas.beacon.google.connect")}
+						</Button>
+					)}
 				</Card>
 			</Split>
+			<PageSpeedCard
+				hostname={hostname}
+				data={pagespeed}
+			/>
 			<Split>
 				<Card
 					title={t("saas.beacon.overview.topCrawlers")}

@@ -9,6 +9,7 @@ import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
 import { More } from "@/saas/beacon/pages/More";
 import { Overview } from "@/saas/beacon/pages/Overview";
+import { PageSpeed } from "@/saas/beacon/pages/PageSpeed";
 import { Pages } from "@/saas/beacon/pages/Pages";
 import { Settings } from "@/saas/beacon/pages/Settings";
 import { Uptime } from "@/saas/beacon/pages/Uptime";
@@ -82,6 +83,10 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 							<Route
 								path="uptime"
 								element={<Uptime />}
+							/>
+							<Route
+								path="pagespeed"
+								element={<PageSpeed />}
 							/>
 							<Route
 								path="pages"

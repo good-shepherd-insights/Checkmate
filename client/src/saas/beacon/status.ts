@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { MonitorDetailsResponse } from "@/Types/Monitor";
+import type { MonitorDetailsResponse, PageSpeedDetailsResponse } from "@/Types/Monitor";
+import type { CheckSnapshot } from "@/Types/Check";
 import type { Tone } from "@/saas/beacon/ui";
 
 // A website's state in words and a tone, from its Checkmate uptime monitor
@@ -31,3 +32,26 @@ export const useMonitorStatus = (
 		};
 	return { tone: "quiet" as Tone, text: t("saas.beacon.status.pending"), word: null };
 };
+
+// Lighthouse's bands for a score out of 100; both lower bands need a look, neither means down
+export const scoreBand = (
+	score: number
+): { tone: Tone; key: "good" | "needsWork" | "poor" } =>
+	score >= 90
+		? { tone: "up", key: "good" }
+		: score >= 50
+			? { tone: "attention", key: "needsWork" }
+			: { tone: "attention", key: "poor" };
+
+// Lighthouse's four categories, in the order Google shows them
+export const CATEGORIES = [
+	"performance",
+	"accessibility",
+	"bestPractices",
+	"seo",
+] as const;
+
+// The newest Lighthouse result (Checkmate keeps recent checks oldest first)
+export const latestOf = (
+	data: PageSpeedDetailsResponse | null
+): CheckSnapshot | undefined => data?.monitorData.monitor.recentChecks?.at(-1);

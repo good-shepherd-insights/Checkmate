@@ -4,6 +4,7 @@ import {
 	Building2,
 	Ellipsis,
 	FileText,
+	Gauge,
 	Search,
 	House,
 	Settings,
@@ -30,6 +31,7 @@ export const navFor = (hostname: string | undefined, agencyHome: boolean): NavIt
 	return [
 		{ to: site, label: "overview", icon: House, end: true },
 		{ to: `${site}/uptime`, label: "uptime", icon: Activity },
+		{ to: `${site}/pagespeed`, label: "pagespeed", icon: Gauge, phone: false },
 		{ to: `${site}/pages`, label: "pages", icon: FileText },
 		{ to: `${site}/crawlers`, label: "crawlers", icon: Bot },
 		{ to: `${site}/google`, label: "google", icon: Search, phone: false },
