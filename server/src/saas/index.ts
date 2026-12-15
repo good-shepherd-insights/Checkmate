@@ -27,8 +27,6 @@ import { runAsSystem } from "@/saas/tenantContext.js";
 import { assertSaasPluginsApplied } from "@/saas/tenantScope.plugin.js";
 
 export const saas = {
-	enabled: saasConfig.enabled,
-
 	// index.ts: startup (connect, migrations, job seeding, worker loops) works across teams
 	runStartup: <T>(start: () => Promise<T>): Promise<T> => (saasConfig.enabled ? runAsSystem(start) : start()),
 

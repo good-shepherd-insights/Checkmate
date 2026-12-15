@@ -8,12 +8,17 @@ interface Features {
 	enabledFeatures: string[] | null; // null: nothing restricted
 }
 
-// Paid monitor types the signed-in team has not switched on. Empty when hosted mode is off (the route does not exist).
-export const useHiddenMonitorTypes = (): Set<string> => {
+// Hosted mode only: the route does not exist when it is off, so nothing is hidden
+const useFeatures = () => {
 	const signedIn = useSelector((state: RootState) => Boolean(state.auth.authToken));
-	const { data } = useGet<Features>(signedIn ? "/saas/features" : null, undefined, {
+	return useGet<Features>(signedIn ? "/saas/features" : null, undefined, {
 		shouldRetryOnError: false,
-	});
+	}).data;
+};
+
+// Paid monitor types the signed-in team has not switched on
+export const useHiddenMonitorTypes = (): Set<string> => {
+	const data = useFeatures();
 	return useMemo(() => {
 		const enabled = data?.enabledFeatures;
 		return new Set(
@@ -29,5 +34,19 @@ const SECTION_TYPE: Record<string, string> = {
 	infrastructure: "hardware",
 	docker: "docker",
 };
-export const isSectionHidden = (path: string, hidden: Set<string>) =>
-	hidden.has(SECTION_TYPE[path] ?? "");
+
+// Sidebar paths to hide: sections of paid types not switched on, and the installation's logs (operator only in hosted mode)
+export const useHiddenSections = (): Set<string> => {
+	const data = useFeatures();
+	const hiddenTypes = useHiddenMonitorTypes();
+	const superadmin = useSelector(
+		(state: RootState) => state.auth.user?.role?.includes("superadmin") ?? false
+	);
+	return useMemo(() => {
+		const paths = Object.keys(SECTION_TYPE).filter((path) =>
+			hiddenTypes.has(SECTION_TYPE[path] ?? "")
+		);
+		if (data && !superadmin) paths.push("logs");
+		return new Set(paths);
+	}, [data, hiddenTypes, superadmin]);
+};

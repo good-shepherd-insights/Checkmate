@@ -20,7 +20,7 @@ import { useTheme, useMediaQuery } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { setCollapsed } from "@/Features/UI/uiSlice";
-import { isSectionHidden, useHiddenMonitorTypes } from "@/saas/useHiddenMonitorTypes";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 const URL_MAP: Record<string, string> = {
 	support: "https://discord.com/invite/NAb6H3UTjK",
@@ -38,10 +38,10 @@ export const Sidebar = () => {
 	const theme = useTheme();
 	const isSmall = useMediaQuery(theme.breakpoints.down("md"));
 	const userRoles = useSelector((state: RootState) => state.auth.user?.role) ?? [];
-	const hiddenTypes = useHiddenMonitorTypes();
+	const hiddenSections = useHiddenSections();
 	const menu = getMenu(t, userRoles).map((group) => ({
 		...group,
-		items: group.items.filter((item) => !isSectionHidden(item.path, hiddenTypes)),
+		items: group.items.filter((item) => !hiddenSections.has(item.path)),
 	}));
 	const accountMenu = getAccountMenu(t, userRoles);
 

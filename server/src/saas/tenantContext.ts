@@ -9,6 +9,5 @@ const store = new AsyncLocalStorage<TenantContext>();
 // fn is awaited inside the context: a Mongoose query only runs when awaited, so returning one must not escape it
 export const runAsTeam = <T>(teamId: string, fn: () => T | PromiseLike<T>): Promise<T> => store.run({ teamId }, async () => await fn());
 export const runAsSystem = <T>(fn: () => T | PromiseLike<T>): Promise<T> => store.run({ system: true }, async () => await fn());
-export const exitTenant = <T>(fn: () => T): T => store.exit(fn);
 
 export const currentTenant = (): TenantContext | undefined => store.getStore();
