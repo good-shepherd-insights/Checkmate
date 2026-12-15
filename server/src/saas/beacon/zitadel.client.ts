@@ -6,6 +6,8 @@ import { AppError } from "@/utils/AppError.js";
 const ADMIN_ROLE = "admin";
 
 export type Member = { userId: string; name: string; email: string; admin: boolean };
+// A person as they typed themselves in: Zitadel requires both names, and none is ever made up
+export type Person = { email: string; firstName: string; lastName: string };
 
 type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string }; email?: { email?: string } } };
 
@@ -26,11 +28,11 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 	const projectId = () => config?.projectId ?? "";
 
 	// A person in an organization, emailed by Zitadel to set up their sign-in; admin gets the Checkmate admin role
-	const invite = async (orgId: string, email: string, name: string, admin: boolean, projectGrantId?: string) => {
+	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string) => {
 		const { userId } = await call<{ userId: string }>("/v2/users/human", {
 			organization: { orgId },
-			profile: { givenName: name, familyName: "-" },
-			email: { email, isVerified: false },
+			profile: { givenName: person.firstName, familyName: person.lastName },
+			email: { email: person.email, isVerified: false },
 		});
 		try {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
@@ -56,14 +58,14 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 		 * A new customer's organization made ready: the Beacon sign-in wording (an organization's wording does not inherit
 		 * the instance's), the Checkmate project granted to it, and its first admin, who gets an email to sign in.
 		 */
-		setUp: async (organizationId: string, name: string, email: string) => {
+		setUp: async (organizationId: string, admin: Person) => {
 			const wording = await call<{ translations: unknown }>("/v2/settings/hosted_login_translation?instance=true&locale=en");
 			await call("/v2/settings/hosted_login_translation", { organizationId, locale: "en", translations: wording.translations }, undefined, "PUT");
 			const { grantId } = await call<{ grantId: string }>(`/management/v1/projects/${projectId()}/grants`, {
 				grantedOrgId: organizationId,
 				roleKeys: [ADMIN_ROLE],
 			});
-			await invite(organizationId, email, name, true, grantId);
+			await invite(organizationId, admin, true, grantId);
 		},
 
 		members: async (orgId: string): Promise<Member[]> => {
@@ -83,11 +85,11 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 		},
 
 		// A teammate in an existing organization; the project grant to it already exists
-		inviteMember: async (orgId: string, email: string, admin: boolean) => {
+		inviteMember: async (orgId: string, person: Person, admin: boolean) => {
 			const grants = await call<{ result?: { grantId: string }[] }>(`/management/v1/projects/${projectId()}/grants/_search`, {
 				queries: [{ grantedOrgIdQuery: { grantedOrgId: orgId } }],
 			});
-			return invite(orgId, email, email.split("@")[0] ?? email, admin, grants.result?.[0]?.grantId);
+			return invite(orgId, person, admin, grants.result?.[0]?.grantId);
 		},
 	};
 };

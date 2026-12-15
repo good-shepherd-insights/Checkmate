@@ -16,9 +16,14 @@ export const AddClient = () => {
 	const navigate = useNavigate();
 	const switchTeam = useSwitchTeam();
 	const addWebsite = useAddWebsite();
-	const { post } = usePost<{ name: string; email: string }, { teamId: string }>();
+	const { post } = usePost<
+		{ name: string; email: string; firstName: string; lastName: string },
+		{ teamId: string }
+	>();
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
+	const [firstName, setFirstName] = useState("");
+	const [lastName, setLastName] = useState("");
 	const [busy, setBusy] = useState(false);
 	const create = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -28,6 +33,8 @@ export const AddClient = () => {
 		const client = await post("/saas/agency/clients", {
 			name: name.trim(),
 			email: email.trim(),
+			firstName: firstName.trim(),
+			lastName: lastName.trim(),
 		});
 		setBusy(false);
 		if (!client) return;
@@ -50,6 +57,18 @@ export const AddClient = () => {
 					fieldLabel={t("saas.beacon.addClient.name")}
 					value={name}
 					onChange={(e) => setName(e.target.value)}
+				/>
+				<TextField
+					required
+					fieldLabel={t("common.form.name.option.firstName.label")}
+					value={firstName}
+					onChange={(e) => setFirstName(e.target.value)}
+				/>
+				<TextField
+					required
+					fieldLabel={t("common.form.name.option.lastName.label")}
+					value={lastName}
+					onChange={(e) => setLastName(e.target.value)}
 				/>
 				<TextField
 					required

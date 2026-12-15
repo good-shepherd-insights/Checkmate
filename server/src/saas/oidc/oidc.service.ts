@@ -13,6 +13,7 @@ import { oidcErrors } from "@/saas/oidc/oidc.errors.js";
 import { AppError } from "@/utils/AppError.js";
 import type { ILogger } from "@/utils/logger/logger.js";
 import { runAsSystem } from "@/saas/tenantContext.js";
+import type { Person } from "@/saas/beacon/zitadel.client.js";
 
 const SERVICE_NAME = "OidcService";
 const STATE_TTL = "10m";
@@ -127,11 +128,11 @@ export class OidcService implements IOidcService {
 		if (operatorSubjects.includes(claims.sub)) {
 			user = await runAsSystem(this.operator);
 		} else {
-			const email = typeof claims.email === "string" ? claims.email : await this.emailFromUserInfo(accessToken, claims.sub);
+			const person = await this.personOf(claims, accessToken);
 			const customer = claims[tenantClaim];
 			if (typeof customer !== "string" || customer === "") throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
 			const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole) ? ["admin"] : ["user"];
-			user = await runAsSystem(() => this.provision(customer, claims, email, role));
+			user = await runAsSystem(() => this.provision(customer, claims.sub, person, role));
 		}
 		this.logger.info({ userId: user.id, teamId: user.teamId }, "Signed in with the provider");
 		return { token: this.userService.issueToken({ ...user, avatarImage: "" }, settings), idToken };
@@ -146,10 +147,15 @@ export class OidcService implements IOidcService {
 		return client.buildEndSessionUrl(config, { post_logout_redirect_uri: after }).href;
 	};
 
-	private emailFromUserInfo = async (accessToken: string, sub: string): Promise<string> => {
-		const info = await client.fetchUserInfo(await this.config(), accessToken, sub);
-		if (typeof info.email !== "string") throw new AppError(oidcErrors.signInFailed, { message: "The provider sent no email", service: SERVICE_NAME });
-		return info.email;
+	// The person as the provider knows them; the ID token may leave the profile to the userinfo endpoint. Nothing is made up.
+	private personOf = async (claims: client.IDToken, accessToken: string): Promise<Person> => {
+		const read = (from: Record<string, unknown>) =>
+			[from.email, from.given_name, from.family_name].every((v) => typeof v === "string" && v !== "")
+				? { email: from.email as string, firstName: from.given_name as string, lastName: from.family_name as string }
+				: null;
+		const person = read(claims) ?? read(await client.fetchUserInfo(await this.config(), accessToken, claims.sub));
+		if (!person) throw new AppError(oidcErrors.signInFailed, { message: "The provider sent no email or name", service: SERVICE_NAME });
+		return person;
 	};
 
 	// A listed provider account is the operator: it signs in as the installation's superadmin, whatever its email or org
@@ -160,21 +166,23 @@ export class OidcService implements IOidcService {
 		return superadmin;
 	};
 
-	// One customer = one team, made on its first sign-in. The provider decides the role on every sign-in, never superadmin.
-	private provision = async (customer: string, claims: client.IDToken, email: string, role: UserRole[]): Promise<UserResponse> => {
+	// One customer = one team, made on its first sign-in. The provider owns the name and role (never superadmin): both are copied on every sign-in.
+	private provision = async (customer: string, sub: string, person: Person, role: UserRole[]): Promise<UserResponse> => {
 		const { teamId } = await this.customersRepository.findOrCreate(customer);
-		const linkedUserId = await this.identitiesRepository.findUserIdBySubject(claims.sub);
+		const { email, firstName, lastName } = person;
+		const linkedUserId = await this.identitiesRepository.findUserIdBySubject(sub);
 		if (linkedUserId) {
 			const existing = await this.usersRepository.findById(linkedUserId);
 			if (existing.teamId !== teamId) throw new AppError(oidcErrors.otherCustomer, { service: SERVICE_NAME });
 			const sameRole = existing.role.length === role.length && existing.role.every((r) => role.includes(r));
-			return sameRole ? existing : this.usersRepository.updateById(existing.id, { role });
+			const same = sameRole && existing.firstName === firstName && existing.lastName === lastName;
+			return same ? existing : this.usersRepository.updateById(existing.id, { role, firstName, lastName });
 		}
 		let user: UserResponse;
 		try {
 			user = await this.usersRepository.create({
-				firstName: typeof claims.given_name === "string" ? claims.given_name : (email.split("@")[0] ?? email),
-				lastName: typeof claims.family_name === "string" ? claims.family_name : "-", // the model requires one
+				firstName,
+				lastName,
 				email,
 				// never usable: password sign-in and recovery refuse provider accounts
 				password: bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10),
@@ -189,7 +197,7 @@ export class OidcService implements IOidcService {
 			throw error;
 		}
 		// unlinked, the user would block this email from ever signing in
-		await this.identitiesRepository.link(claims.sub, user.id).catch(async (error: unknown) => {
+		await this.identitiesRepository.link(sub, user.id).catch(async (error: unknown) => {
 			await this.usersRepository
 				.deleteById(user.id)
 				.catch((cleanup: unknown) => this.logger.error({ err: cleanup, userId: user.id }, "Removing an unlinked user failed"));

@@ -18,8 +18,11 @@ const CRAWLER_DAYS = 30;
 type SessionUser = NonNullable<Request["user"]> & { homeTeamId?: string };
 const homeTeamOf = (req: Request) => String((req.user as SessionUser).homeTeamId ?? req.user?.teamId);
 
-const newCustomer = z.object({ name: z.string().trim().min(1).max(100), email: z.email() });
-const newMember = z.object({ email: z.email(), admin: z.boolean() });
+// Zitadel takes names of 1 to 200 characters
+const personName = z.string().trim().min(1).max(200);
+const person = z.object({ email: z.email(), firstName: personName, lastName: personName });
+const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
+const newMember = person.extend({ admin: z.boolean() });
 const switchBody = z.object({ teamId: z.string().min(1).max(64) });
 
 type Crawlers = { daily: { requests: Record<string, number> }[] };
@@ -83,17 +86,17 @@ export const createAgency = (
 
 	// Add a client: its own Zitadel organization and admin, managed by this agency
 	router.post("/agency/clients", requireAgency, requireAdmin, async (req, res) => {
-		const { name, email } = newCustomer.parse(req.body);
+		const { name, ...admin } = newCustomer.parse(req.body);
 		const own = (await home(req)) as Customer;
 		// checked first: the admin's invite would fail and leave an empty client
-		if (await zitadel.emailTaken(email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
+		if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
 		const orgId = await zitadel.createOrg(name);
 		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId)).catch(async (error: unknown) => {
 			await zitadel.deleteOrg(orgId).catch(() => undefined); // unlinked, it would be an organization nobody sees
 			throw error;
 		});
 		// The client is linked now: a failed setup step must not look like "not added", or a retry makes a second one
-		const ready = await zitadel.setUp(orgId, name, email).then(
+		const ready = await zitadel.setUp(orgId, admin).then(
 			() => true,
 			(error: unknown) => (services.logger.warn({ err: error, orgId }, "Setting up a new client failed"), false)
 		);
@@ -132,8 +135,8 @@ export const createAgency = (
 	router.get("/team/members", async (req, res) => send(res, await zitadel.members(await teamOrg(req))));
 
 	router.post("/team/members", requireAdmin, async (req, res) => {
-		const { email, admin } = newMember.parse(req.body);
-		send(res, { userId: await zitadel.inviteMember(await teamOrg(req), email, admin) }, "Invitation sent");
+		const { admin, ...member } = newMember.parse(req.body);
+		send(res, { userId: await zitadel.inviteMember(await teamOrg(req), member, admin) }, "Invitation sent");
 	});
 
 	return { router, isAgency, requireAgency };

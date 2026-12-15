@@ -82,9 +82,14 @@ export const TeamCard = ({
 	const { post } = usePost();
 	const [inviting, setInviting] = useState(false);
 	const [admin, setAdmin] = useState(false);
+	const [firstName, setFirstName] = useState("");
+	const [lastName, setLastName] = useState("");
 	const invite = async (email: string) => {
-		if (await post("/saas/team/members", { email, admin })) {
+		const person = { email, firstName: firstName.trim(), lastName: lastName.trim() };
+		if (await post("/saas/team/members", { ...person, admin })) {
 			setInviting(false);
+			setFirstName("");
+			setLastName("");
 			refetch();
 		}
 	};
@@ -108,6 +113,29 @@ export const TeamCard = ({
 					label={t("saas.beacon.settings.sendInvite")}
 					onSave={invite}
 				>
+					<Stack
+						direction={{ xs: "column", sm: "row" }}
+						gap={LAYOUT.XS}
+					>
+						<TextField
+							required
+							value={firstName}
+							onChange={(e) => setFirstName(e.target.value)}
+							placeholder={t("common.form.name.option.firstName.label")}
+							slotProps={{
+								htmlInput: { "aria-label": t("common.form.name.option.firstName.label") },
+							}}
+						/>
+						<TextField
+							required
+							value={lastName}
+							onChange={(e) => setLastName(e.target.value)}
+							placeholder={t("common.form.name.option.lastName.label")}
+							slotProps={{
+								htmlInput: { "aria-label": t("common.form.name.option.lastName.label") },
+							}}
+						/>
+					</Stack>
 					{chooseRole && (
 						<RadioGroup
 							row
