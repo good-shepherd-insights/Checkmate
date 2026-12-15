@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import Stack from "@mui/material/Stack";
@@ -150,119 +151,134 @@ export const Google = () => {
 				disconnectButton
 			)}
 			{notice}
-			<Split wide>
-				<Card title={t("saas.beacon.google.search", { days: site?.days ?? "" })}>
-					<Grid>
-						<Kpi
-							label={t("saas.beacon.google.clicks")}
-							value={totals ? formatNumber(totals.clicks) : null}
-						/>
-						<Kpi
-							label={t("saas.beacon.google.impressions")}
-							value={totals ? formatNumber(totals.impressions) : null}
-						/>
-						<Kpi
-							label={t("saas.beacon.google.ctr")}
-							value={totals ? formatPercentage(totals.ctr) : null}
-						/>
-						<Kpi
-							label={t("saas.beacon.google.position")}
-							value={totals ? (totals.position?.toFixed(1) ?? PLACEHOLDER) : null}
-						/>
-					</Grid>
-					{site && !site.searches.length && (
-						<Note>{t("saas.beacon.google.noSearches")}</Note>
-					)}
-					<DataTable
-						rows={site?.searches ?? []}
-						rowKey={(r) => r.query}
-						columns={[
-							{ label: t("saas.beacon.google.topSearches"), cell: (r) => r.query },
-							{
-								label: t("saas.beacon.google.clicks"),
-								cell: (r) => formatNumber(r.clicks),
-								align: "right",
-							},
-							{
-								label: t("saas.beacon.google.impressions"),
-								cell: (r) => formatNumber(r.impressions),
-								align: "right",
-							},
-						]}
-					/>
-				</Card>
-				<Card title={t("saas.beacon.google.sitemaps")}>
-					{site && !site.sitemaps.length && (
-						<Note>{t("saas.beacon.google.noSitemaps")}</Note>
-					)}
-					<DataTable
-						rows={site?.sitemaps ?? []}
-						rowKey={(s) => s.path}
-						columns={[
-							{ label: t("saas.beacon.google.sitemap"), cell: (s) => s.path },
-							{
-								label: t("saas.beacon.google.lastRead"),
-								cell: (s) =>
-									s.pending
-										? t("saas.beacon.google.pending")
-										: s.lastRead
-											? formatDate(s.lastRead, "dateShort")
-											: PLACEHOLDER,
-							},
-							{
-								label: t("saas.beacon.google.errors"),
-								cell: (s) => formatNumber(s.errors),
-								align: "right",
-								phone: false,
-							},
-							{
-								label: t("saas.beacon.google.warnings"),
-								cell: (s) => formatNumber(s.warnings),
-								align: "right",
-								phone: false,
-							},
-						]}
-					/>
-				</Card>
-			</Split>
-			<Card
-				scroll
-				title={t("saas.beacon.google.indexed")}
+			{/* On a desktop the two rows share the window's height; each card scrolls inside */}
+			<Box
+				display="grid"
+				gap={LAYOUT.MD}
+				gridTemplateRows={{ md: "repeat(2, minmax(0, 1fr))" }}
+				minHeight={0}
 			>
-				{renders && !pages && <Note>{t("saas.beacon.google.checking")}</Note>}
-				<DataTable
-					rows={pages ?? []}
-					rowKey={(p) => p.path}
-					columns={[
-						{ label: t("saas.beacon.overview.page"), cell: (p) => p.path },
-						{
-							label: t("saas.beacon.google.inGoogle"),
-							cell: (p) => t(`saas.beacon.google.${p.verdict === "PASS" ? "yes" : "no"}`),
-						},
-						{
-							label: t("saas.beacon.google.status"),
-							cell: (p) => p.coverage ?? PLACEHOLDER,
-							phone: false,
-						},
-						{
-							label: t("saas.beacon.google.lastCrawl"),
-							cell: (p) =>
-								p.lastCrawl ? formatDate(p.lastCrawl, "dateShort") : PLACEHOLDER,
-							phone: false,
-						},
-						{
-							label: t("saas.beacon.google.crawledAs"),
-							cell: (p) =>
-								p.crawledAs
-									? t(`saas.beacon.google.as.${p.crawledAs}`, {
-											defaultValue: PLACEHOLDER,
-										})
-									: PLACEHOLDER,
-							phone: false,
-						},
-					]}
-				/>
-			</Card>
+				<Split wide>
+					<Card
+						scroll
+						title={t("saas.beacon.google.search", { days: site?.days ?? "" })}
+					>
+						<Grid>
+							<Kpi
+								label={t("saas.beacon.google.clicks")}
+								value={totals ? formatNumber(totals.clicks) : null}
+							/>
+							<Kpi
+								label={t("saas.beacon.google.impressions")}
+								value={totals ? formatNumber(totals.impressions) : null}
+							/>
+							<Kpi
+								label={t("saas.beacon.google.ctr")}
+								value={totals ? formatPercentage(totals.ctr) : null}
+							/>
+							<Kpi
+								label={t("saas.beacon.google.position")}
+								value={totals ? (totals.position?.toFixed(1) ?? PLACEHOLDER) : null}
+							/>
+						</Grid>
+						{site && !site.searches.length && (
+							<Note>{t("saas.beacon.google.noSearches")}</Note>
+						)}
+						<DataTable
+							rows={site?.searches ?? []}
+							rowKey={(r) => r.query}
+							columns={[
+								{ label: t("saas.beacon.google.topSearches"), cell: (r) => r.query },
+								{
+									label: t("saas.beacon.google.clicks"),
+									cell: (r) => formatNumber(r.clicks),
+									align: "right",
+								},
+								{
+									label: t("saas.beacon.google.impressions"),
+									cell: (r) => formatNumber(r.impressions),
+									align: "right",
+								},
+							]}
+						/>
+					</Card>
+					<Card
+						scroll
+						title={t("saas.beacon.google.sitemaps")}
+					>
+						{site && !site.sitemaps.length && (
+							<Note>{t("saas.beacon.google.noSitemaps")}</Note>
+						)}
+						<DataTable
+							rows={site?.sitemaps ?? []}
+							rowKey={(s) => s.path}
+							columns={[
+								{ label: t("saas.beacon.google.sitemap"), cell: (s) => s.path },
+								{
+									label: t("saas.beacon.google.lastRead"),
+									cell: (s) =>
+										s.pending
+											? t("saas.beacon.google.pending")
+											: s.lastRead
+												? formatDate(s.lastRead, "dateShort")
+												: PLACEHOLDER,
+								},
+								{
+									label: t("saas.beacon.google.errors"),
+									cell: (s) => formatNumber(s.errors),
+									align: "right",
+									phone: false,
+								},
+								{
+									label: t("saas.beacon.google.warnings"),
+									cell: (s) => formatNumber(s.warnings),
+									align: "right",
+									phone: false,
+								},
+							]}
+						/>
+					</Card>
+				</Split>
+				<Card
+					scroll
+					title={t("saas.beacon.google.indexed")}
+				>
+					{renders && !pages && <Note>{t("saas.beacon.google.checking")}</Note>}
+					<DataTable
+						rows={pages ?? []}
+						rowKey={(p) => p.path}
+						columns={[
+							{ label: t("saas.beacon.overview.page"), cell: (p) => p.path },
+							{
+								label: t("saas.beacon.google.inGoogle"),
+								cell: (p) =>
+									t(`saas.beacon.google.${p.verdict === "PASS" ? "yes" : "no"}`),
+							},
+							{
+								label: t("saas.beacon.google.status"),
+								cell: (p) => p.coverage ?? PLACEHOLDER,
+								phone: false,
+							},
+							{
+								label: t("saas.beacon.google.lastCrawl"),
+								cell: (p) =>
+									p.lastCrawl ? formatDate(p.lastCrawl, "dateShort") : PLACEHOLDER,
+								phone: false,
+							},
+							{
+								label: t("saas.beacon.google.crawledAs"),
+								cell: (p) =>
+									p.crawledAs
+										? t(`saas.beacon.google.as.${p.crawledAs}`, {
+												defaultValue: PLACEHOLDER,
+											})
+										: PLACEHOLDER,
+								phone: false,
+							},
+						]}
+					/>
+				</Card>
+			</Box>
 		</>
 	);
 };
