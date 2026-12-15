@@ -15,7 +15,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `client/src/Pages/Auth/Login/index.tsx`           | `<ProviderSignIn />`: the Beacon button, the sign-in error, and finishing sign-in                                                          |
 | `client/src/Pages/CreateMonitor/index.tsx`        | `useHiddenMonitorTypes()` filters paid types the team has not switched on                                                                  |
 | `client/src/Components/sidebar/index.tsx`         | `useHiddenSections()` hides paid sections and, for customers, the installation's logs                                                      |
-| `client/src/Pages/Dashboard/index.tsx`           | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                  |
+| `client/src/Pages/Dashboard/index.tsx`            | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                  |
 
 ## What it does
 
