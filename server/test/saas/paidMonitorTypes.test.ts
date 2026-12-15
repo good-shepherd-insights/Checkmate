@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "@jest/glo
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { MonitorModel } from "../../src/domain/monitors/monitor.model.ts";
+import { UserModel } from "../../src/domain/users/user.model.ts";
 import { TeamModel } from "../../src/domain/teams/team.model.ts";
 import { CustomerModel } from "../../src/saas/customers/customer.model.ts";
 import { CustomersRepository } from "../../src/saas/customers/customer.repository.ts";
@@ -10,14 +11,22 @@ import { runAsSystem, runAsTeam } from "../../src/saas/tenantContext.ts";
 
 let mongod: MongoMemoryServer;
 const customers = new CustomersRepository();
+const userOf: Record<string, string> = {};
 const monitor = (teamId: string, type: string) => ({
 	teamId,
-	userId: new mongoose.Types.ObjectId(),
+	userId: userOf[teamId],
 	name: type,
 	type,
 	url: "https://example.test",
 	interval: 60_000,
 });
+
+const addUser = async (teamId: string) => {
+	const created = await runAsSystem(() =>
+		UserModel.create({ firstName: "F", lastName: "L", email: `${teamId}@x.test`, password: "x", role: ["admin"], teamId })
+	);
+	userOf[teamId] = String(created._id);
+};
 
 beforeAll(async () => {
 	mongod = await MongoMemoryServer.create();
@@ -31,12 +40,15 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-	await runAsSystem(() => Promise.all([TeamModel.deleteMany({}), CustomerModel.deleteMany({}), MonitorModel.deleteMany({})]));
+	await runAsSystem(() =>
+		Promise.all([TeamModel.deleteMany({}), CustomerModel.deleteMany({}), MonitorModel.deleteMany({}), UserModel.deleteMany({})])
+	);
 });
 
 describe("paid monitor types", () => {
 	it("blocks a customer's paid types until billing switches them on, by every way of creating a monitor", async () => {
 		const { teamId } = await runAsSystem(() => customers.findOrCreate("acme"));
+		await addUser(teamId);
 
 		await expect(runAsTeam(teamId, () => MonitorModel.create(monitor(teamId, "docker")))).rejects.toMatchObject({ status: 403 });
 		await expect(runAsTeam(teamId, () => MonitorModel.insertMany([monitor(teamId, "hardware")]))).rejects.toMatchObject({ status: 403 });
@@ -51,6 +63,7 @@ describe("paid monitor types", () => {
 
 	it("leaves a team with no customer (the operator's own) unrestricted", async () => {
 		const teamId = new mongoose.Types.ObjectId().toString();
+		await addUser(teamId);
 		await runAsTeam(teamId, () => MonitorModel.create(monitor(teamId, "hardware")));
 		expect(await runAsSystem(() => MonitorModel.countDocuments({}))).toBe(1);
 	});

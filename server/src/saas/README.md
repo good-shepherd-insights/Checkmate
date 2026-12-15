@@ -6,16 +6,18 @@ Everything that turns Checkmate into a multi-customer service lives in this fold
 
 These are the only upstream files this mode touches. Keep it that way: add new behaviour here, not in upstream files.
 
-| File | Hook |
-| --- | --- |
-| `server/src/index.ts` | `import "@/saas/register.js"` before any model, so the model plugins reach every model; `saas.runStartup(startApp)` runs startup as system |
-| `server/src/config/routes.ts` | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers |
-| `server/src/config/services.worker.ts` | `saas.scopeJobHandlers({...})` around the job handler map |
-| `server/package.json`, `server/package-lock.json` | the `openid-client` dependency |
+| File                                              | Hook                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server/src/index.ts`                             | `import "@/saas/register.js"` before any model, so the model plugins reach every model; `saas.runStartup(startApp)` runs startup as system |
+| `server/src/config/routes.ts`                     | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                             |
+| `server/src/config/services.worker.ts`            | `saas.scopeJobHandlers({...})` around the job handler map                                                                                  |
+| `server/package.json`, `server/package-lock.json` | the `openid-client` dependency                                                                                                             |
 
 ## What it does
 
 - **Tenant guard** (`tenantScope.plugin.ts`, `tenantContext.ts`): a global Mongoose plugin scopes every query, aggregate and insert on any model that holds a team (`teamId`, `metadata.teamId`, or Team itself) to the current team. Startup refuses to run if a team model is unguarded. A request runs as system until it authenticates, then as the caller's team (`requestScope.ts`). A job runs as its monitor's team (`jobs.ts`).
+- **Reference guard** (`referenceGuard.plugin.ts`): while a team works, every id it saves that points at another document must name one of its own. Another team's id and an id that exists nowhere get the same 400 `Unknown <Model> id`, so a refusal never reveals that another team's document exists.
+- **Status pages** (`requestScope.ts`): a page runs as its own team, so it can only show that team's monitors. An unknown page, a page of another team and a failed sign-in all answer the same 404.
 - **Sign in with an OpenID Connect provider** (`oidc/`): one customer at the provider is one team. Links live in `saas_customers` and `saas_identities`, not on upstream's Team and User. A linked user cannot use a password or password recovery (`signInGuard.ts`).
 - **Operator-only routes**: connect, diagnostics, queue, logs, and settings changes are for the superadmin only, never a customer's admin.
 - **Paid monitor types** (`customers/`): `hardware`, `docker` and `heartbeat` are refused at the model for a customer's team until switched on. A team with no customer (the operator's own) is unrestricted.
@@ -24,19 +26,19 @@ These are the only upstream files this mode touches. Keep it that way: add new b
 
 ## Settings
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `SAAS_ENABLED` | No | `true` turns hosted mode on (default `false`) |
-| `TEAM_API_LIMIT_PER_MINUTE` | No | Requests a minute for all of one team's users and API keys together (default `1200`). Counted per API process |
-| `SAAS_OPERATOR_TOKEN` | No | Bearer token for the operator API, at least 32 characters. The API is off without it |
-| `OIDC_ISSUER` | No | The provider's issuer URL. Turns on sign-in with the provider |
-| `OIDC_CLIENT_ID` | With `OIDC_ISSUER` | Client ID registered at the provider |
-| `OIDC_CLIENT_SECRET` | No | Client secret, for a confidential client |
-| `OIDC_REDIRECT_URI` | With `OIDC_ISSUER` | `https://<server>/api/v1/auth/oidc/callback`, as registered at the provider |
-| `OIDC_TENANT_CLAIM` | With `OIDC_ISSUER` | ID token claim naming the customer. Zitadel: `urn:zitadel:iam:user:resourceowner:id` |
-| `OIDC_ROLE_CLAIM` | No | ID token claim holding roles. Zitadel: `urn:zitadel:iam:org:project:roles`. Absent: everyone is a user |
-| `OIDC_ADMIN_ROLE` | No | Role that makes someone an admin of their team (default `admin`). Nobody becomes superadmin this way |
-| `OIDC_SCOPES` | No | Default `openid email profile`. Zitadel adds the organization claim only for `urn:zitadel:iam:user:resourceowner`, and roles for `urn:zitadel:iam:org:project:roles` |
+| Variable                    | Required           | Description                                                                                                                                                          |
+| --------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SAAS_ENABLED`              | No                 | `true` turns hosted mode on (default `false`)                                                                                                                        |
+| `TEAM_API_LIMIT_PER_MINUTE` | No                 | Requests a minute for all of one team's users and API keys together (default `1200`). Counted per API process                                                        |
+| `SAAS_OPERATOR_TOKEN`       | No                 | Bearer token for the operator API, at least 32 characters. The API is off without it                                                                                 |
+| `OIDC_ISSUER`               | No                 | The provider's issuer URL. Turns on sign-in with the provider                                                                                                        |
+| `OIDC_CLIENT_ID`            | With `OIDC_ISSUER` | Client ID registered at the provider                                                                                                                                 |
+| `OIDC_CLIENT_SECRET`        | No                 | Client secret, for a confidential client                                                                                                                             |
+| `OIDC_REDIRECT_URI`         | With `OIDC_ISSUER` | `https://<server>/api/v1/auth/oidc/callback`, as registered at the provider                                                                                          |
+| `OIDC_TENANT_CLAIM`         | With `OIDC_ISSUER` | ID token claim naming the customer. Zitadel: `urn:zitadel:iam:user:resourceowner:id`                                                                                 |
+| `OIDC_ROLE_CLAIM`           | No                 | ID token claim holding roles. Zitadel: `urn:zitadel:iam:org:project:roles`. Absent: everyone is a user                                                               |
+| `OIDC_ADMIN_ROLE`           | No                 | Role that makes someone an admin of their team (default `admin`). Nobody becomes superadmin this way                                                                 |
+| `OIDC_SCOPES`               | No                 | Default `openid email profile`. Zitadel adds the organization claim only for `urn:zitadel:iam:user:resourceowner`, and roles for `urn:zitadel:iam:org:project:roles` |
 
 Set `TOKEN_TTL=1h` in hosted mode, so access ends within an hour of someone being removed at the provider.
 

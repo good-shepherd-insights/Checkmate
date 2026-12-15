@@ -31,7 +31,7 @@ beforeAll(async () => {
 	await mongoose.connect(mongod.getUri());
 	// a published page needs no login; a signed-in viewer (unpublished page) arrives with their user set
 	const statusPage: RequestHandler = (req, res, next) => (req.headers["x-team"] ? fakeAuth(req, res, next) : next());
-	const auth = wrapAuthLookup({ jwt: fakeAuth, statusPage, apiKey: () => [fakeAuth] });
+	const auth = wrapAuthLookup({ jwt: fakeAuth, statusPage, apiKey: () => [fakeAuth] }, async () => B);
 
 	const app = express();
 	app.use(requestAsSystem);
@@ -79,9 +79,10 @@ describe("request scope in hosted mode", () => {
 		expect((await get("/api/v1/public")).body).toEqual(["a-tag", "b-tag"]);
 	});
 
-	it("keeps a public status page system, and a signed-in viewer inside their own team", async () => {
-		expect((await get("/api/v1/status-page/x")).body).toEqual(["a-tag", "b-tag"]);
+	it("runs a status page as its own team, and hides an unpublished one from other teams", async () => {
+		expect((await get("/api/v1/status-page/x")).body).toEqual(["b-tag"]); // the page is B's, so it shows only B's data
 		expect((await get("/api/v1/status-page/x", { "x-team": B })).body).toEqual(["b-tag"]);
+		expect((await get("/api/v1/status-page/x", { "x-team": A })).status).toBe(404); // the page is B's
 	});
 
 	it("keeps installation-wide routes for the operator", async () => {

@@ -59,7 +59,7 @@ const bases: Record<string, string> = {};
 
 beforeAll(() => {
 	for (const [name, mount] of Object.entries(MOUNTS)) {
-		const lookup = wrapAuthLookup({ jwt: identify(false), statusPage: identify(false), apiKey: () => [identify(true)] });
+		const lookup = wrapAuthLookup({ jwt: identify(false), statusPage: identify(false), apiKey: () => [identify(true)] }, async () => null);
 		const app = express();
 		app.use(express.json());
 		app.use(requestAsSystem);

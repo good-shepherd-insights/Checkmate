@@ -4,9 +4,11 @@ import mongoose from "mongoose";
 import { saasConfig } from "@/saas/config.js";
 import { tenantScope } from "@/saas/tenantScope.plugin.js";
 import { paidTypeGate } from "@/saas/customers/paidTypeGate.plugin.js";
+import { referenceGuard } from "@/saas/referenceGuard.plugin.js";
 
 export const registerSaasPlugins = () => {
 	mongoose.plugin(tenantScope);
+	mongoose.plugin(referenceGuard);
 	mongoose.plugin(
 		paidTypeGate(async (teamId) => {
 			const { CustomersRepository } = await import("@/saas/customers/customer.repository.js");

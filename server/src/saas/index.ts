@@ -42,7 +42,12 @@ export const saas = {
 	mount: (app: Application, services: ApiServices, lookup: AuthMiddlewareLookup) => {
 		if (!saasConfig.enabled) return;
 		assertSaasPluginsApplied();
-		Object.assign(lookup, wrapAuthLookup({ ...lookup }));
+		const findPageTeam = (url: string) =>
+			services.statusPagesRepository.findByUrl(url).then(
+				(page) => String(page.teamId),
+				() => null
+			);
+		Object.assign(lookup, wrapAuthLookup({ ...lookup }, findPageTeam));
 		const auth = lookup;
 
 		// a request is system until it authenticates

@@ -5,6 +5,7 @@ import { middlewareErrors } from "@/api/middleware/middleware.errors.js";
 import type { AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
 import { saasConfig } from "@/saas/config.js";
 import { saasErrors } from "@/saas/saas.errors.js";
+import { statusPageErrors } from "@/domain/status-pages/status-page.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
 import { MS_PER_MINUTE } from "@/utils/time.js";
@@ -62,18 +63,25 @@ export const afterAuthAsTeam =
 			return runAsTeam(String(teamId), () => runChain([operatorOnly, teamApiLimiter, ...then], req, res, next));
 		});
 
-// A public status page stays system; a signed-in viewer of an unpublished page sees it only within their own team
+// A status page runs as its own team, published or not, so it can only ever show that team's monitors.
+// An unpublished page is for its own team only. Every refusal is the same "not found" as for a page that does not
+// exist, so nobody can tell an unpublished page is there.
 const statusPageScope =
-	(auth: RequestHandler): RequestHandler =>
-	(req, res, next) =>
-		auth(req, res, (error?: unknown) => {
-			if (error) return next(error);
-			return req.user?.teamId ? runAsTeam(String(req.user.teamId), next) : next();
+	(auth: RequestHandler, findPageTeam: (url: string) => Promise<string | null>): RequestHandler =>
+	async (req, res, next) => {
+		const notFound = () => next(new AppError(statusPageErrors.notFound, { service: SERVICE_NAME }));
+		const pageTeam = await findPageTeam(String(req.params.url ?? ""));
+		return auth(req, res, (error?: unknown) => {
+			if (error || !pageTeam) return notFound();
+			const viewerTeam = req.user?.teamId;
+			if (viewerTeam && String(viewerTeam) !== pageTeam) return notFound();
+			return runAsTeam(pageTeam, next);
 		});
+	};
 
-export const wrapAuthLookup = (lookup: AuthMiddlewareLookup): AuthMiddlewareLookup => ({
+export const wrapAuthLookup = (lookup: AuthMiddlewareLookup, findPageTeam: (url: string) => Promise<string | null>): AuthMiddlewareLookup => ({
 	jwt: afterAuthAsTeam(lookup.jwt),
-	statusPage: statusPageScope(lookup.statusPage),
+	statusPage: statusPageScope(lookup.statusPage, findPageTeam),
 	apiKey: (scope) => {
 		const [auth, ...rest] = lookup.apiKey(scope);
 		return auth ? [afterAuthAsTeam(auth, rest)] : rest;
