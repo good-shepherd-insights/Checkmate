@@ -45,7 +45,7 @@ export const createSetup = (
 		return `https://${record.type === "AAAA" ? `[${record.content}]` : record.content}`;
 	};
 
-	// The monitor first, then its alert: a failed step removes the monitor, so nothing is left half made
+	// The monitor first, then its alert; if the alert step fails the monitor is removed, so no monitor runs without one
 	const turnOnMonitor = async (teamId: string, userId: string, hostname: string): Promise<string> => {
 		const monitor = await services.monitorService.createMonitor(teamId, userId, {
 			name: hostname,
@@ -64,7 +64,10 @@ export const createSetup = (
 			});
 			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitor.id], notificationIds: [alert.id], action: "add" });
 		} catch (error) {
-			await services.monitorService.deleteMonitor({ teamId, monitorId: monitor.id });
+			// a failed cleanup is logged, so the alert step's error is the one connect and the logs see
+			await services.monitorService
+				.deleteMonitor({ teamId, monitorId: monitor.id })
+				.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made monitor failed"));
 			throw error;
 		}
 		return monitor.id;

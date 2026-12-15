@@ -14,8 +14,9 @@ export const AccountMenu = () => {
 	const signOut = useSignOut();
 	const user = useSelector((state: RootState) => state.auth.user);
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-	const initials =
-		`${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase();
+	const initials = (
+		`${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}` || user?.email?.[0]
+	)?.toUpperCase();
 	return (
 		<>
 			<ButtonBase
