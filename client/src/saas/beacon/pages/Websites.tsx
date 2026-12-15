@@ -9,7 +9,7 @@ import { Card, Chip, PageHead } from "@/saas/beacon/ui";
 const STATE: Record<Site["state"], { key: string; tone: Tone }> = {
 	live: { key: "ready", tone: "up" },
 	connecting: { key: "settingUp", tone: "quiet" },
-	failed: { key: "failed", tone: "down" },
+	failed: { key: "failed", tone: "attention" },
 };
 
 // Every website on the account, and how far each one's setup has got
