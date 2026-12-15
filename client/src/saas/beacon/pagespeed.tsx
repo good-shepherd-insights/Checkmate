@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -13,22 +15,167 @@ import {
 	YAxis,
 } from "recharts";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { useFormatDate } from "@/Hooks/useFormatDate";
-import type { PageSpeedGroupedCheck } from "@/Types/Check";
 import { PLACEHOLDER } from "@/Utils/FormatUtils";
+import { useFormatDate } from "@/Hooks/useFormatDate";
+import type {
+	CheckSnapshot,
+	ILighthouseAudit,
+	PageSpeedGroupedCheck,
+} from "@/Types/Check";
 import type { PageSpeedDetailsResponse } from "@/Types/Monitor";
 import { dateAxis } from "@/saas/beacon/chartAxis";
-import { CATEGORIES, latestOf, scoreBand } from "@/saas/beacon/status";
-import { Card, Chip, Note, Row } from "@/saas/beacon/ui";
+import {
+	CATEGORIES,
+	formatMetric,
+	latestOf,
+	METRICS,
+	metricBand,
+	scoreBand,
+	type Band,
+	type Metric,
+} from "@/saas/beacon/status";
+import {
+	BandLabel,
+	BandMark,
+	Card,
+	Legend,
+	Note,
+	ScoreGauge,
+	ThresholdBar,
+} from "@/saas/beacon/ui";
 
 const GOOD = 90;
-const TREND_HEIGHT = 96;
+const TREND_HEIGHT = 72;
+const BANDS: Band[] = ["poor", "needsWork", "good"];
 
-export const ScoreChip = ({ score }: { score: number }) => {
+// The score bands' key: 0–49 Poor, 50–89 Needs improvement, 90–100 Good
+export const ScoreLegend = () => {
 	const { t } = useTranslation();
-	const band = scoreBand(score);
-	return <Chip tone={band.tone}>{t(`saas.beacon.pagespeed.band.${band.key}`)}</Chip>;
+	return (
+		<Legend
+			items={BANDS.map((band) => ({
+				key: band,
+				mark: <BandMark band={band} />,
+				label: t(`saas.beacon.pagespeed.range.${band}`),
+			}))}
+		/>
+	);
 };
+
+// The four category scores as gauges; compact on Overview, where each has its name only
+export const ScoreGauges = ({
+	latest,
+	compact = false,
+}: {
+	latest?: CheckSnapshot;
+	compact?: boolean;
+}) => {
+	const { t } = useTranslation();
+	return (
+		<Box
+			display="grid"
+			gridTemplateColumns={{
+				xs: `repeat(${compact ? 4 : 2}, minmax(0, 1fr))`,
+				sm: "repeat(4, minmax(0, 1fr))",
+			}}
+			gap={LAYOUT.XS}
+		>
+			{CATEGORIES.map((c) => {
+				const score = latest?.[c];
+				return (
+					<Stack
+						key={c}
+						alignItems="center"
+						textAlign="center"
+						gap={LAYOUT.XXS}
+					>
+						<ScoreGauge
+							score={score}
+							compact={compact}
+						/>
+						<Typography variant={compact ? "body2" : "body1"}>
+							{t(`saas.beacon.pagespeed.${c}`)}
+						</Typography>
+						{!compact &&
+							(score === undefined ? (
+								<Typography variant="body2">
+									{t("saas.beacon.pagespeed.notMeasured")}
+								</Typography>
+							) : (
+								<BandLabel band={scoreBand(score)} />
+							))}
+					</Stack>
+				);
+			})}
+		</Box>
+	);
+};
+
+// One lab measurement: what it is, where it sits against Google's thresholds, its value and band
+export const MetricRow = ({
+	metric,
+	audit,
+}: {
+	metric: Metric;
+	audit: ILighthouseAudit;
+}) => {
+	const { t } = useTranslation();
+	const value = audit.numericValue;
+	return (
+		<Box
+			display="grid"
+			gridColumn="1 / -1"
+			gridTemplateColumns={{ xs: "minmax(0, 1fr) auto", md: "subgrid" }}
+			alignItems="center"
+			columnGap={LAYOUT.MD}
+			rowGap={LAYOUT.XS}
+			py={LAYOUT.XS}
+		>
+			<Stack minWidth={0}>
+				<Typography>{t(`saas.beacon.pagespeed.audit.${metric}.name`)}</Typography>
+				<Typography variant="body2">
+					{t(`saas.beacon.pagespeed.audit.${metric}.meaning`)}
+				</Typography>
+			</Stack>
+			<Typography
+				variant="h2"
+				textAlign="right"
+				order={{ md: 3 }}
+			>
+				{audit.displayValue ?? PLACEHOLDER}
+			</Typography>
+			{value !== undefined && (
+				<>
+					<Box
+						gridColumn={{ xs: "1 / -1", md: "auto" }}
+						order={{ md: 2 }}
+					>
+						<ThresholdBar
+							value={value}
+							good={METRICS[metric].good}
+							poor={METRICS[metric].poor}
+							format={(n) => formatMetric(metric, n)}
+						/>
+					</Box>
+					<Box order={{ md: 4 }}>
+						<BandLabel band={metricBand(metric, value)} />
+					</Box>
+				</>
+			)}
+		</Box>
+	);
+};
+
+// The measurement rows share one set of columns, so every bar starts and ends in line
+export const MetricRows = ({ children }: { children: ReactNode }) => (
+	<Box
+		display="grid"
+		gridTemplateColumns={{ md: "minmax(0, 1fr) minmax(0, 1fr) auto auto" }}
+		columnGap={LAYOUT.MD}
+	>
+		{children}
+	</Box>
+);
 
 // One category's score over the period, with the line where Good starts
 export const ScoreTrend = ({
@@ -44,7 +191,7 @@ export const ScoreTrend = ({
 	const theme = useTheme();
 	const formatDate = useFormatDate();
 	return (
-		<Stack gap={LAYOUT.XS}>
+		<Stack gap={LAYOUT.XXS}>
 			<Stack
 				direction="row"
 				justifyContent="space-between"
@@ -95,7 +242,7 @@ export const ScoreTrend = ({
 	);
 };
 
-// Overview's PageSpeed card: the four scores, one per row, and a link to the details
+// Overview's PageSpeed card: the four gauges, and a link to the details
 export const PageSpeedCard = ({
 	hostname,
 	data,
@@ -120,28 +267,10 @@ export const PageSpeedCard = ({
 				</Button>
 			}
 		>
-			<Stack>
-				{CATEGORIES.map((c) => {
-					const score = latest?.[c];
-					return (
-						<Row
-							key={c}
-							title={t(`saas.beacon.pagespeed.${c}`)}
-						>
-							<Stack
-								direction="row"
-								alignItems="center"
-								gap={LAYOUT.XS}
-							>
-								<Typography variant="h2">
-									{score === undefined ? PLACEHOLDER : Math.round(score)}
-								</Typography>
-								{score !== undefined && <ScoreChip score={score} />}
-							</Stack>
-						</Row>
-					);
-				})}
-			</Stack>
+			<ScoreGauges
+				latest={latest}
+				compact
+			/>
 			<Note>
 				{latest
 					? t("saas.beacon.pagespeed.cardNote", {

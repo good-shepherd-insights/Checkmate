@@ -10,10 +10,11 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { fontWeights } from "@/Utils/Theme/Palette";
-import { useTheme, type Theme } from "@mui/material/styles";
+import { alpha, useTheme, type Theme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { PLACEHOLDER } from "@/Utils/FormatUtils";
 import { BADGE_HEIGHT, LAYOUT, SPACING, STATUS_DOT_SIZE } from "@/Utils/Theme/constants";
+import { BAND_TONE, scoreBand, type Band } from "@/saas/beacon/status";
 
 // Beacon's building blocks: one card, one KPI, one status chip, one table. Every screen is made of these and the
 // theme, on a phone too (the same components, laid out by breakpoint). Numbers in sx are theme spacing units.
@@ -42,6 +43,7 @@ export const Card = ({
 				direction="row"
 				justifyContent="space-between"
 				alignItems="baseline"
+				flexWrap="wrap"
 				gap={LAYOUT.SM}
 				flex="none"
 			>
@@ -144,7 +146,8 @@ export const Grid = ({
 		display="grid"
 		gap={LAYOUT.MD}
 		gridTemplateColumns={{
-			xs: columns === 1 ? "1fr" : "repeat(2, minmax(0, 1fr))",
+			// Only the four KPIs pair up on a phone; card grids stack
+			xs: columns === 4 ? "repeat(2, minmax(0, 1fr))" : "1fr",
 			md: `repeat(${columns}, minmax(0, 1fr))`,
 		}}
 		gridAutoRows={{ md: "minmax(0, 1fr)" }}
@@ -456,3 +459,231 @@ export const Row = ({
 export const Note = ({ children }: { children: ReactNode }) => (
 	<Typography variant="body2">{children}</Typography>
 );
+
+// A legend: each item's mark (a Dot, a BandMark) and its words
+export const Legend = ({
+	items,
+}: {
+	items: { key: string; mark: ReactNode; label: string }[];
+}) => (
+	<Stack
+		direction="row"
+		flexWrap="wrap"
+		gap={LAYOUT.MD}
+	>
+		{items.map((item) => (
+			<Stack
+				key={item.key}
+				direction="row"
+				alignItems="center"
+				gap={LAYOUT.XXS}
+			>
+				{item.mark}
+				<Typography variant="body2">{item.label}</Typography>
+			</Stack>
+		))}
+	</Stack>
+);
+
+const MARK = 10; // a band mark's box, as on Google's PageSpeed report
+
+// Google's band shapes: a circle for Good, a square for Needs improvement, a triangle for Poor
+export const BandMark = ({ band }: { band: Band }) => {
+	const theme = useTheme();
+	const c = toneOf(theme, BAND_TONE[band]);
+	return (
+		<svg
+			width={MARK}
+			height={MARK}
+			viewBox="0 0 10 10"
+			aria-hidden="true"
+			style={{ flex: "none" }}
+		>
+			{band === "good" && (
+				<circle
+					cx="5"
+					cy="5"
+					r="5"
+					fill={c.mark}
+				/>
+			)}
+			{band === "needsWork" && (
+				<rect
+					x="0.5"
+					y="0.5"
+					width="9"
+					height="9"
+					fill={c.bg}
+					stroke={c.mark}
+				/>
+			)}
+			{band === "poor" && (
+				<path
+					d="M5 0.6 9.6 9.4H0.4z"
+					fill={c.mark}
+				/>
+			)}
+		</svg>
+	);
+};
+
+// A band in words, with its shape: never colour alone
+export const BandLabel = ({ band }: { band: Band }) => {
+	const theme = useTheme();
+	const { t } = useTranslation();
+	return (
+		<Box
+			component="span"
+			display="inline-flex"
+			alignItems="center"
+			gap={LAYOUT.XXS}
+			color={toneOf(theme, BAND_TONE[band]).text}
+			fontWeight={fontWeights.medium}
+			fontSize={theme.typography.body2.fontSize}
+			whiteSpace="nowrap"
+		>
+			<BandMark band={band} />
+			{t(`saas.beacon.pagespeed.band.${band}`)}
+		</Box>
+	);
+};
+
+const GAUGE = { size: 72, compact: 56, stroke: 6 };
+
+// A score out of 100 as a ring in its band's colour, Google style; dashed and empty before the first test
+export const ScoreGauge = ({
+	score,
+	compact = false,
+}: {
+	score?: number;
+	compact?: boolean;
+}) => {
+	const theme = useTheme();
+	const size = compact ? GAUGE.compact : GAUGE.size;
+	const r = (size - GAUGE.stroke) / 2;
+	const round = 2 * Math.PI * r;
+	const band = score === undefined ? null : BAND_TONE[scoreBand(score)];
+	const c = band && toneOf(theme, band);
+	return (
+		<svg
+			width={size}
+			height={size}
+			viewBox={`0 0 ${size} ${size}`}
+			aria-hidden="true"
+		>
+			<circle
+				cx={size / 2}
+				cy={size / 2}
+				r={r}
+				fill={c ? c.bg : "none"}
+				stroke={theme.palette.divider}
+				strokeWidth={GAUGE.stroke}
+				strokeDasharray={c ? undefined : "2 3"}
+			/>
+			{c && score !== undefined && (
+				<circle
+					cx={size / 2}
+					cy={size / 2}
+					r={r}
+					fill="none"
+					stroke={c.mark}
+					strokeWidth={GAUGE.stroke}
+					strokeLinecap="round"
+					strokeDasharray={`${(score / 100) * round} ${round}`}
+					transform={`rotate(-90 ${size / 2} ${size / 2})`}
+				/>
+			)}
+			<text
+				x="50%"
+				y="50%"
+				dy=".35em"
+				textAnchor="middle"
+				fontFamily={theme.typography.h3.fontFamily}
+				fontWeight={theme.typography.h3.fontWeight}
+				fontSize={compact ? theme.typography.h2.fontSize : theme.typography.h3.fontSize}
+				fill={theme.palette.text.primary}
+			>
+				{score === undefined ? PLACEHOLDER : Math.round(score)}
+			</text>
+		</svg>
+	);
+};
+
+const BAR = { height: 8, poorReach: 1.6, marker: 6 }; // the bar runs to 1.6 times the poor threshold, as on Google's report
+
+// Where a measurement sits against its Good and Poor thresholds: three segments, a marker, the two thresholds
+export const ThresholdBar = ({
+	value,
+	good,
+	poor,
+	format,
+}: {
+	value: number;
+	good: number;
+	poor: number;
+	format: (n: number) => string;
+}) => {
+	const theme = useTheme();
+	const max = poor * BAR.poorReach;
+	const at = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
+	const okay = toneOf(theme, "up");
+	const attention = toneOf(theme, "attention");
+	const segment = { height: BAR.height, borderRadius: `${theme.shape.borderRadius}px` };
+	return (
+		<Box
+			position="relative"
+			pt={LAYOUT.SM}
+			aria-hidden="true"
+		>
+			<Stack
+				direction="row"
+				gap={SPACING.SM}
+			>
+				<Box
+					{...segment}
+					width={at(good)}
+					bgcolor={okay.mark}
+				/>
+				<Box
+					{...segment}
+					width={`calc(${at(poor)} - ${at(good)})`}
+					bgcolor={attention.bg}
+					border={`1px solid ${alpha(attention.mark, 0.45)}`}
+				/>
+				<Box
+					{...segment}
+					flex={1}
+					bgcolor={attention.mark}
+				/>
+			</Stack>
+			<Box
+				position="absolute"
+				top={0}
+				left={at(value)}
+				width={0}
+				height={0}
+				borderLeft={`${BAR.marker}px solid transparent`}
+				borderRight={`${BAR.marker}px solid transparent`}
+				borderTop={`${BAR.height}px solid ${theme.palette.text.primary}`}
+				sx={{ transform: "translateX(-50%)" }}
+			/>
+			<Box
+				position="relative"
+				height={theme.typography.body2.fontSize}
+				mt={LAYOUT.XXS}
+			>
+				{[good, poor].map((n) => (
+					<Typography
+						key={n}
+						variant="body2"
+						position="absolute"
+						left={at(n)}
+						sx={{ transform: "translateX(-50%)" }}
+					>
+						{format(n)}
+					</Typography>
+				))}
+			</Box>
+		</Box>
+	);
+};

@@ -217,8 +217,15 @@ i18n.addResourceBundle(
 					outOf: "{{score}} of 100",
 					now: "now {{score}}",
 					band: { good: "Good", needsWork: "Needs improvement", poor: "Poor" },
+					range: {
+						good: "90–100 Good",
+						needsWork: "50–89 Needs improvement",
+						poor: "0–49 Poor",
+					},
+					scores: "Scores",
+					yourPage: "Your page",
 					details: "See details",
-					cardNote: "Google's Lighthouse test, out of 100. Last checked {{when}}.",
+					cardNote: "Lighthouse on a phone, {{when}}.",
 					notYet: "Google's Lighthouse test has not run yet.",
 					newTitle: "Your first test has not run yet",
 					newLead:

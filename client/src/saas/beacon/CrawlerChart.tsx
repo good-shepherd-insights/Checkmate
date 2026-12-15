@@ -59,8 +59,8 @@ export const CrawlerChart = ({
 				))}
 			</Stack>
 			<Box
-				flex={1}
-				minHeight={0}
+				flex={{ md: 1 }}
+				minHeight={{ md: 0 }}
 				height={fill ? { xs: CHART_HEIGHT, md: "auto" } : CHART_HEIGHT}
 			>
 				<ResponsiveContainer

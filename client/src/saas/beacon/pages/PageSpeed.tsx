@@ -1,33 +1,32 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { LAYOUT } from "@/Utils/Theme/constants";
 import { useFormatDate } from "@/Hooks/useFormatDate";
-import { PLACEHOLDER } from "@/Utils/FormatUtils";
-import type { CheckAudits } from "@/Types/Check";
 import { usePageSpeed, useSites } from "@/saas/beacon/api";
-import { ScoreChip, ScoreTrend } from "@/saas/beacon/pagespeed";
-import { CATEGORIES, latestOf } from "@/saas/beacon/status";
 import {
+	MetricRow,
+	MetricRows,
+	ScoreGauges,
+	ScoreLegend,
+	ScoreTrend,
+} from "@/saas/beacon/pagespeed";
+import { CATEGORIES, latestOf, METRICS, type Metric } from "@/saas/beacon/status";
+import {
+	BandMark,
 	Card,
-	DataTable,
-	Grid,
-	Kpi,
+	Legend,
 	Note,
 	PageHead,
 	RangePicker,
 	RANGES,
+	Split,
 	type Range,
 } from "@/saas/beacon/ui";
 
-// The lab measurements Checkmate keeps from each Lighthouse run; TBT stands in for INP, which needs real visitors
-const AUDITS = [
-	"lcp",
-	"cls",
-	"tbt",
-	"fcp",
-	"si",
-] as const satisfies readonly (keyof CheckAudits)[];
+const METRIC_ORDER = Object.keys(METRICS) as Metric[];
 
 // How fast the home page loads and how well it is built, from the site's PageSpeed monitor
 export const PageSpeed = () => {
@@ -42,6 +41,14 @@ export const PageSpeed = () => {
 		`saas.beacon.pagespeed.strategy.${data?.monitorData.monitor.strategy ?? "mobile"}`
 	);
 	const lead = t("saas.beacon.pagespeed.lead", { hostname, strategy });
+	const scores = (
+		<Card
+			title={t("saas.beacon.pagespeed.scores")}
+			aside={<ScoreLegend />}
+		>
+			<ScoreGauges latest={latest} />
+		</Card>
+	);
 
 	if (!latest)
 		return (
@@ -50,25 +57,19 @@ export const PageSpeed = () => {
 					title={t("saas.beacon.pagespeed.title")}
 					sub={lead}
 				/>
-				<Card title={t("saas.beacon.pagespeed.newTitle")}>
-					<Typography>
-						{t(
-							site?.pagespeedMonitorId
-								? "saas.beacon.pagespeed.newLead"
-								: "saas.beacon.pagespeed.noMonitor"
-						)}
-					</Typography>
-				</Card>
-				<Grid>
-					{CATEGORIES.map((c) => (
-						<Kpi
-							key={c}
-							label={t(`saas.beacon.pagespeed.${c}`)}
-							value={null}
-							note={t("saas.beacon.pagespeed.notMeasured")}
-						/>
-					))}
-				</Grid>
+				{/* One block, so the page's last-child stretch leaves both cards at their own height */}
+				<Stack gap={LAYOUT.MD}>
+					<Card title={t("saas.beacon.pagespeed.newTitle")}>
+						<Typography>
+							{t(
+								site?.pagespeedMonitorId
+									? "saas.beacon.pagespeed.newLead"
+									: "saas.beacon.pagespeed.noMonitor"
+							)}
+						</Typography>
+					</Card>
+					{scores}
+				</Stack>
 			</>
 		);
 
@@ -85,48 +86,50 @@ export const PageSpeed = () => {
 					/>
 				}
 			/>
-			<Grid>
-				{CATEGORIES.map((c) => {
-					const score = latest[c] ?? 0;
-					return (
-						<Kpi
-							key={c}
-							label={t(`saas.beacon.pagespeed.${c}`)}
-							value={t("saas.beacon.pagespeed.outOf", { score: Math.round(score) })}
-							note={<ScoreChip score={score} />}
-						/>
-					);
-				})}
-			</Grid>
-			<Card title={t("saas.beacon.pagespeed.measurements")}>
-				<DataTable
-					rows={AUDITS.filter((a) => latest.audits?.[a])}
-					rowKey={(a) => a}
-					columns={[
-						{
-							label: t("saas.beacon.pagespeed.measurement"),
-							cell: (a) => t(`saas.beacon.pagespeed.audit.${a}.name`),
-						},
-						{
-							label: t("saas.beacon.pagespeed.result"),
-							cell: (a) => latest.audits?.[a]?.displayValue ?? PLACEHOLDER,
-						},
-						{
-							label: t("saas.beacon.pagespeed.rating"),
-							cell: (a) => <ScoreChip score={(latest.audits?.[a]?.score ?? 0) * 100} />,
-						},
-						{
-							label: t("saas.beacon.pagespeed.meaning"),
-							cell: (a) => t(`saas.beacon.pagespeed.audit.${a}.meaning`),
-							phone: false,
-						},
-					]}
-				/>
-				<Note>{t("saas.beacon.pagespeed.labNote")}</Note>
-			</Card>
-			<Card title={t("saas.beacon.pagespeed.overTime")}>
-				<Note>{t("saas.beacon.pagespeed.overTimeNote")}</Note>
-				<Grid>
+			<Split wide>
+				<Stack
+					gap={LAYOUT.MD}
+					minHeight={0}
+				>
+					{scores}
+					<Card
+						scroll
+						title={t("saas.beacon.pagespeed.measurements")}
+						aside={
+							<Legend
+								items={[
+									...(["good", "needsWork", "poor"] as const).map((band) => ({
+										key: band,
+										mark: <BandMark band={band} />,
+										label: t(`saas.beacon.pagespeed.band.${band}`),
+									})),
+									{ key: "you", mark: "▾", label: t("saas.beacon.pagespeed.yourPage") },
+								]}
+							/>
+						}
+					>
+						<MetricRows>
+							{METRIC_ORDER.map((m) => {
+								const audit = latest.audits?.[m];
+								return (
+									audit && (
+										<MetricRow
+											key={m}
+											metric={m}
+											audit={audit}
+										/>
+									)
+								);
+							})}
+						</MetricRows>
+						<Note>{t("saas.beacon.pagespeed.labNote", { strategy })}</Note>
+					</Card>
+				</Stack>
+				<Card
+					scroll
+					title={t("saas.beacon.pagespeed.overTime")}
+				>
+					<Note>{t("saas.beacon.pagespeed.overTimeNote")}</Note>
 					{CATEGORIES.map((c) => (
 						<ScoreTrend
 							key={c}
@@ -135,8 +138,8 @@ export const PageSpeed = () => {
 							now={latest[c]}
 						/>
 					))}
-				</Grid>
-			</Card>
+				</Card>
+			</Split>
 		</>
 	);
 };
