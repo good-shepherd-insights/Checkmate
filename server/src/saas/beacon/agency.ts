@@ -86,7 +86,10 @@ export const createAgency = (
 		const { name, email } = newCustomer.parse(req.body);
 		const own = (await home(req)) as Customer;
 		const orgId = await zitadel.createOrg(name);
-		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId));
+		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId)).catch(async (error: unknown) => {
+			await zitadel.deleteOrg(orgId).catch(() => undefined); // unlinked, it would be an organization nobody sees
+			throw error;
+		});
 		// The client is linked now: a failed setup step must not look like "not added", or a retry makes a second one
 		const ready = await zitadel.setUp(orgId, name, email).then(
 			() => true,

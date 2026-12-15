@@ -61,8 +61,8 @@ export const mountBeacon = (
 	// Link a website already on Beacon to a customer (one added before the dashboard existed)
 	operator.post("/sites", async (req, res) => {
 		const { externalId, hostname, monitorId, pagespeedMonitorId } = linkSiteBody.parse(req.body);
+		await beacon.get(hostname); // must exist on Beacon, checked before the customer is made
 		const customer = await runAsSystem(() => customers.findOrCreate(externalId));
-		await beacon.get(hostname); // must exist on Beacon
 		const linked = await runAsSystem(() => SiteModel.findOne({ hostname }, { teamId: 1 }).lean());
 		if (linked && String(linked.teamId) !== customer.teamId)
 			throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });

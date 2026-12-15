@@ -32,8 +32,13 @@ export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
 			profile: { givenName: name, familyName: "-" },
 			email: { email, isVerified: false },
 		});
-		if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
-		await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
+		try {
+			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
+			await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
+		} catch (error) {
+			await call(`/v2/users/${userId}`, undefined, undefined, "DELETE").catch(() => undefined); // a retry must not hit the duplicate email
+			throw error;
+		}
 		return userId;
 	};
 
@@ -43,6 +48,7 @@ export const createZitadelClient = (config: BeaconConfig["zitadel"]) => {
 
 		// A new customer's organization. Link it before setUp, so a failed step there never leaves it unlinked
 		createOrg: async (name: string) => (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId,
+		deleteOrg: (orgId: string) => call(`/v2/organizations/${orgId}`, undefined, undefined, "DELETE"),
 
 		/**
 		 * A new customer's organization made ready: the Beacon sign-in wording (an organization's wording does not inherit

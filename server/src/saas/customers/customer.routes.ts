@@ -35,7 +35,9 @@ export const createOperatorRouter = (customers: CustomersRepository, operatorTok
 	router.use(requireOperatorToken(operatorToken));
 	router.get("/customers/:externalId", async (req, res) => {
 		const { externalId } = externalIdParam.parse(req.params);
-		res.json({ success: true, msg: "Customer retrieved successfully", data: await customers.findOrCreate(externalId) });
+		const customer = await customers.find(externalId);
+		if (!customer) throw new AppError(saasErrors.customerNotFound, { service: SERVICE_NAME });
+		res.json({ success: true, msg: "Customer retrieved successfully", data: customer });
 	});
 	router.put("/customers/:externalId/features", async (req, res) => {
 		const { externalId } = externalIdParam.parse(req.params);

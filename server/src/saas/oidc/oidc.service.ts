@@ -188,7 +188,11 @@ export class OidcService implements IOidcService {
 			}
 			throw error;
 		}
-		await this.identitiesRepository.link(claims.sub, user.id);
+		// unlinked, the user would block this email from ever signing in
+		await this.identitiesRepository.link(claims.sub, user.id).catch(async (error: unknown) => {
+			await this.usersRepository.deleteById(user.id);
+			throw error;
+		});
 		return user;
 	};
 }

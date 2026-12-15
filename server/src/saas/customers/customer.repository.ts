@@ -17,9 +17,14 @@ const teamEmail = (externalId: string) => `${encodeURIComponent(externalId)}@cus
 
 // Runs as system: customers are looked up by the provider's id, across teams
 export class CustomersRepository {
+	find = async (externalId: string): Promise<Customer | null> => {
+		const customer = await CustomerModel.findOne({ externalId }).lean<CustomerDocument>();
+		return customer ? toCustomer(customer) : null;
+	};
+
 	findOrCreate = async (externalId: string): Promise<Customer> => {
-		const existing = await CustomerModel.findOne({ externalId }).lean<CustomerDocument>();
-		if (existing) return toCustomer(existing);
+		const existing = await this.find(externalId);
+		if (existing) return existing;
 		const email = teamEmail(externalId);
 		const team = await TeamModel.findOneAndUpdate({ email }, { $setOnInsert: { email } }, { upsert: true, new: true }).lean();
 		const customer = await CustomerModel.findOneAndUpdate(
