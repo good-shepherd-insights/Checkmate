@@ -47,6 +47,12 @@ export class CustomersRepository {
 		return customer ? toCustomer(customer) : null;
 	};
 
+	// Whether a team is still a client of the agency that owns agencyTeamId: checked on every switch and every request after one
+	isClientOf = async (teamId: string, agencyTeamId: string): Promise<boolean> => {
+		const [agency, client] = await Promise.all([this.findByTeam(agencyTeamId), this.findByTeam(teamId)]);
+		return Boolean(agency?.enabledFeatures.includes("agency")) && client?.agencyExternalId === agency?.externalId;
+	};
+
 	// The customers an agency manages
 	findClients = async (agencyExternalId: string): Promise<Customer[]> =>
 		(await CustomerModel.find({ agencyExternalId }).lean<CustomerDocument[]>()).map(toCustomer);

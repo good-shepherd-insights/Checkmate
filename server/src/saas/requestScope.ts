@@ -51,6 +51,22 @@ const runChain = (handlers: RequestHandler[], req: Request, res: Response, next:
 // Every request starts as system: until it authenticates it only looks things up by a public key (sign-in, pings, status pages)
 export const requestAsSystem: RequestHandler = (_req, _res, next) => runAsSystem(next);
 
+// An agency working in a client's team (homeTeamId) is checked on every request, so moving the client away ends it at once
+const stillClient =
+	(isClientOf: (teamId: string, agencyTeamId: string) => Promise<boolean>): RequestHandler =>
+	(req, _res, next) => {
+		const homeTeamId = (req.user as { homeTeamId?: string } | undefined)?.homeTeamId;
+		const teamId = String(req.user?.teamId);
+		if (!homeTeamId || homeTeamId === teamId) return next();
+		runAsSystem(() => isClientOf(teamId, homeTeamId)).then(
+			(allowed) =>
+				next(
+					allowed ? undefined : new AppError(middlewareErrors.unauthenticated, { message: "No longer this agency's client", service: SERVICE_NAME })
+				),
+			next
+		);
+	};
+
 // Authentication runs as system (it finds the key or user across teams); everything after it runs as the caller's team
 export const afterAuthAsTeam =
 	(auth: RequestHandler, then: RequestHandler[] = []): RequestHandler =>
@@ -67,7 +83,11 @@ export const afterAuthAsTeam =
 // An unpublished page is for its own team only. Every refusal is the same "not found" as for a page that does not
 // exist, so nobody can tell an unpublished page is there.
 const statusPageScope =
-	(auth: RequestHandler, findPageTeam: (url: string) => Promise<string | null>): RequestHandler =>
+	(
+		auth: RequestHandler,
+		findPageTeam: (url: string) => Promise<string | null>,
+		isClientOf: (teamId: string, agencyTeamId: string) => Promise<boolean>
+	): RequestHandler =>
 	async (req, res, next) => {
 		const notFound = () => next(new AppError(statusPageErrors.notFound, { service: SERVICE_NAME }));
 		const pageTeam = await findPageTeam(String(req.params.url ?? ""));
@@ -75,13 +95,17 @@ const statusPageScope =
 			if (error || !pageTeam) return notFound();
 			const viewerTeam = req.user?.teamId;
 			if (viewerTeam && String(viewerTeam) !== pageTeam) return notFound();
-			return runAsTeam(pageTeam, next);
+			return stillClient(isClientOf)(req, res, (stale?: unknown) => (stale ? notFound() : runAsTeam(pageTeam, next)));
 		});
 	};
 
-export const wrapAuthLookup = (lookup: AuthMiddlewareLookup, findPageTeam: (url: string) => Promise<string | null>): AuthMiddlewareLookup => ({
-	jwt: afterAuthAsTeam(lookup.jwt),
-	statusPage: statusPageScope(lookup.statusPage, findPageTeam),
+export const wrapAuthLookup = (
+	lookup: AuthMiddlewareLookup,
+	findPageTeam: (url: string) => Promise<string | null>,
+	isClientOf: (teamId: string, agencyTeamId: string) => Promise<boolean>
+): AuthMiddlewareLookup => ({
+	jwt: afterAuthAsTeam(lookup.jwt, [stillClient(isClientOf)]),
+	statusPage: statusPageScope(lookup.statusPage, findPageTeam, isClientOf),
 	apiKey: (scope) => {
 		const [auth, ...rest] = lookup.apiKey(scope);
 		return auth ? [afterAuthAsTeam(auth, rest)] : rest;

@@ -159,12 +159,8 @@ export const createAgency = (
 	router.post("/me/team", async (req, res) => {
 		const { teamId } = switchBody.parse(req.body);
 		const homeTeamId = homeTeamOf(req);
-		if (teamId !== homeTeamId) {
-			const own = await home(req);
-			const target = await runAsSystem(() => customers.findByTeam(teamId));
-			const allowed = agencyOf(own) && target?.agencyExternalId === own?.externalId;
-			if (!allowed) throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
-		}
+		if (teamId !== homeTeamId && !(await runAsSystem(() => customers.isClientOf(teamId, homeTeamId))))
+			throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
 		const { iat: _iat, homeTeamId: _home, ...user } = req.user as SessionUser & { iat?: number; exp?: number };
 		const payload = teamId === homeTeamId ? { ...user, teamId } : { ...user, teamId, homeTeamId };
 		// keeps the sign-in's exp: a switch never extends a session, so removal at the provider ends it within TOKEN_TTL

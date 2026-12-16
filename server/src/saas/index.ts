@@ -60,7 +60,8 @@ export const saas = {
 				(page) => String(page.teamId),
 				() => null
 			);
-		Object.assign(lookup, wrapAuthLookup({ ...lookup }, findPageTeam));
+		const customers = new CustomersRepository();
+		Object.assign(lookup, wrapAuthLookup({ ...lookup }, findPageTeam, customers.isClientOf));
 		const auth = lookup;
 
 		// a request is system until it authenticates
@@ -69,7 +70,6 @@ export const saas = {
 		app.all("/api/v1/mcp", afterAuthAsTeam(createVerifyMcpApiKey(services.apiKeysService)));
 
 		const { logger, settingsService, usersRepository, userService } = services;
-		const customers = new CustomersRepository();
 		const identities = new IdentitiesRepository();
 		const auditLogService = new AuditLogService(new MongoAuditLogsRepository(), logger);
 		const signInGuard = createSignInGuard(usersRepository, identities, saasConfig.oidc !== null);
