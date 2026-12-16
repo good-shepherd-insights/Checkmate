@@ -100,8 +100,9 @@ export const createSitesRouter = (
 				if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
 			});
 		}
-		// deleteMonitor leaves notifications: remove the site's down alert by its name (found on a retry too), not ones the team added
-		await NotificationModel.deleteOne({ teamId, notificationName: alertName(hostname) });
+		// deleteMonitor leaves notifications: the site's down alert goes by its name (found on a retry too), and like the monitors
+		// only if made with or after the site, so a team's own notification of that name is kept (no site row: no date, so none goes)
+		if (site) await NotificationModel.deleteOne({ teamId, notificationName: alertName(hostname), createdAt: { $gte: site._id.getTimestamp() } });
 		await sites.remove(hostname);
 		send(res, { hostname }, "Website removed");
 	});
