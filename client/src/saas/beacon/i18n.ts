@@ -10,6 +10,7 @@ i18n.addResourceBundle(
 		saas: {
 			beacon: {
 				brand: "Beacon",
+				tabTitle: "{{page}} · {{brand}}",
 				nav: {
 					label: "Website",
 					overview: "Overview",
@@ -291,6 +292,7 @@ i18n.addResourceBundle(
 					uptime: "Uptime, 30 days",
 					visitsCol: "Crawler visits, 30 days",
 					open: "Open dashboard",
+					openFor: "Open dashboard for {{client}}",
 				},
 				addClient: {
 					title: "Add a client",

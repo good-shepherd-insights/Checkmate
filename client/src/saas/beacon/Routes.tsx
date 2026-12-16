@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
 	Navigate,
 	Outlet,
@@ -108,6 +108,10 @@ const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
 export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const hosted = useHosted();
 	const { pathname } = useLocation();
+	// a new page opens at its top, Beacon's and Checkmate's alike, not at the last page's scroll
+	useEffect(() => {
+		if (hosted) window.scrollTo(0, 0);
+	}, [hosted, pathname]);
 	// noSsr: measured on the first render, or a phone would be sent away before the query answers
 	const phone = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
 	const signedIn = useSelector((state: RootState) => Boolean(state.auth.authToken));

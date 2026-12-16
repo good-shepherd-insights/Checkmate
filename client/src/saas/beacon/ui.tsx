@@ -1,5 +1,5 @@
 import { Dot } from "@/Components/design-elements";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Paper from "@mui/material/Paper";
@@ -82,6 +82,20 @@ export const Page = ({ children }: { children: ReactNode }) => (
 	</Stack>
 );
 
+// The browser tab names the page, so a screen reader announces each page change. Upstream's unread count
+// ("(3) Beacon") sits in BasePage's header, which Beacon pages don't render; both put back the bare name on leaving.
+const TabTitle = ({ page }: { page: string }) => {
+	const { t } = useTranslation();
+	useEffect(() => {
+		const brand = t("common.appName");
+		document.title = t("saas.beacon.tabTitle", { page, brand });
+		return () => {
+			document.title = brand;
+		};
+	}, [page, t]);
+	return null;
+};
+
 export const PageHead = ({
 	title,
 	sub,
@@ -98,6 +112,7 @@ export const PageHead = ({
 		alignItems="flex-end"
 		gap={LAYOUT.MD}
 	>
+		{typeof title === "string" && <TabTitle page={title} />}
 		<Stack
 			gap={LAYOUT.XS}
 			minWidth={0}

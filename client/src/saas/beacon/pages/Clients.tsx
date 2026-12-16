@@ -170,6 +170,11 @@ export const Clients = () => {
 								<Button
 									variant="outlined"
 									size="small"
+									aria-label={
+										l.client.name
+											? t("saas.beacon.clients.openFor", { client: l.client.name })
+											: undefined
+									}
 									onClick={() =>
 										switchTeam(
 											l.client.teamId,
