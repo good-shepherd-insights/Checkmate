@@ -62,7 +62,7 @@ export const SiteTools = () => {
 		hostname,
 		`/crawlers?days=${CRAWLER_DAYS}`
 	);
-	const history = useSiteHistory(hostname).data;
+	const history = useSiteHistory(isAdmin ? hostname : null).data;
 	const cache = useCacheActions(hostname);
 	const { get, loading: checking } = useLazyGet<Check>();
 	const [check, setCheck] = useState<{ at: Date; result: Check } | null>(null);

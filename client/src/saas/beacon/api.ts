@@ -194,13 +194,17 @@ export const useSwitchTeam = () => {
 	const dispatch = useDispatch();
 	const navigate = useNavigate();
 	const { mutate } = useSWRConfig();
+	const { t } = useTranslation();
+	const { toastError } = useToast();
 	return async (teamId: string, to: string) => {
 		const res = await post<ApiResponse<{ token: string; user: User }>>("/saas/me/team", {
 			teamId,
-		});
+		}).catch(() => toastError(t("saas.beacon.failed")));
+		if (!res) return false; // still in the team it was in
 		dispatch(setAuthState({ success: true, msg: "", data: res.data.data }));
 		await mutate(() => true, undefined, { revalidate: false });
 		navigate(to);
+		return true;
 	};
 };
 
@@ -241,7 +245,9 @@ type Inspection = {
 export const useGoogle = () => useGet<GoogleStatus>("/saas/google");
 export const useGoogleSite = (hostname: string | undefined, connected: boolean) =>
 	useGet<GoogleSite>(
-		hostname && connected ? `/saas/google/sites/${encodeURIComponent(hostname)}` : null
+		hostname && connected ? `/saas/google/sites/${encodeURIComponent(hostname)}` : null,
+		undefined,
+		{ onError: () => {} } // the Google page explains each of its errors itself
 	);
 
 // Whether Google has each page in its index; slow (one Google call per page), so asked apart from the rest
@@ -294,7 +300,8 @@ type AuditLog = {
 	createdAt: string;
 };
 const HISTORY_ROWS = 25;
-export const useSiteHistory = (hostname: string) =>
+export const useSiteHistory = (hostname: string | null) =>
 	useGet<{ logs: AuditLog[]; count: number }>(
-		`/saas/audit-logs?rowsPerPage=${HISTORY_ROWS}&path=${encodeURIComponent(`/api/v1${siteApi(hostname)}`)}`
+		hostname &&
+			`/saas/audit-logs?rowsPerPage=${HISTORY_ROWS}&path=${encodeURIComponent(`/api/v1${siteApi(hostname)}`)}`
 	);

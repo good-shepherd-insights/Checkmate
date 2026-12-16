@@ -5,7 +5,7 @@ import { AppError } from "@/utils/AppError.js";
 
 const TIMEOUT_MS = 15_000;
 
-// JSON over HTTP to a service Beacon relies on. A failure is a 502 that names the service, never its token or body.
+// JSON over HTTP to a service Beacon relies on. A failure is a 502; the service and status go to the log, not the person.
 export const callJson = async <T>(service: string, url: string, init: RequestInit & { token: string }): Promise<T> => {
 	const { token, ...rest } = init;
 	let res: Response;
@@ -16,15 +16,11 @@ export const callJson = async <T>(service: string, url: string, init: RequestIni
 			headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...rest.headers },
 		});
 	} catch (error) {
-		throw new AppError(saasErrors.upstreamFailed, { message: `${service} did not answer`, service, details: { error } });
+		throw new AppError(saasErrors.upstreamFailed, { service, details: { error } });
 	}
 	const text = await res.text();
 	if (!res.ok) {
-		throw new AppError(saasErrors.upstreamFailed, {
-			message: `${service} answered ${res.status}`,
-			service,
-			details: { status: res.status, body: text.slice(0, 500) },
-		});
+		throw new AppError(saasErrors.upstreamFailed, { service, details: { status: res.status, body: text.slice(0, 500) } });
 	}
 	return (text ? JSON.parse(text) : null) as T;
 };

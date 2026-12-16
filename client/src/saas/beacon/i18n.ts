@@ -265,6 +265,8 @@ i18n.addResourceBundle(
 				add: {
 					askAdmin: "Ask an admin on your account to add a website.",
 				},
+				loadFailed: "This didn't load. Reload the page to try again.",
+				failed: "That didn't work. Try again in a moment.",
 				clients: {
 					title: "Clients",
 					lead: "Every client's websites, uptime and crawler visits in one place. Open a client to see their dashboard as they do.",

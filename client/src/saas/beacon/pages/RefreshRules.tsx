@@ -13,6 +13,7 @@ import { Card, Note, PageHead, Row } from "@/saas/beacon/ui";
 
 type Rule = { prefix: string; hours: number };
 const HOURS = { min: 1, max: 8760 }; // Beacon's limits: an hour to a year
+const MAX_RULES = 100; // the server's limit
 const DEFAULT_HOURS = 24;
 
 const Hours = ({
@@ -34,7 +35,10 @@ const Hours = ({
 				type="number"
 				required
 				value={value}
-				onChange={(e) => onChange(Number(e.target.value))}
+				// kept in range here: saving is a button, not a form, so the browser never checks min and max
+				onChange={(e) =>
+					onChange(Math.min(HOURS.max, Math.max(HOURS.min, Number(e.target.value))))
+				}
 				slotProps={{ htmlInput: { ...HOURS, "aria-label": label } }}
 			/>
 		</Box>
@@ -121,6 +125,7 @@ export const RefreshRules = () => {
 				>
 					<Button
 						variant="outlined"
+						disabled={rules.length >= MAX_RULES}
 						onClick={() => setRules([...rules, { prefix: "/", hours: DEFAULT_HOURS }])}
 					>
 						{t("saas.beacon.rules.add")}

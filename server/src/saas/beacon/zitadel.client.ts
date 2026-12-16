@@ -20,7 +20,7 @@ type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string 
  */
 export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogger) => {
 	const call = <T>(path: string, body?: unknown, orgId?: string, method = body === undefined ? "GET" : "POST") => {
-		if (!config) throw new AppError(saasErrors.notConfigured, { message: "Zitadel is not set up", service: "zitadel" });
+		if (!config) throw new AppError(saasErrors.notConfigured, { service: "zitadel" });
 		return callJson<T>("Zitadel", `${config.url}${path}`, {
 			method,
 			body: body === undefined ? undefined : JSON.stringify(body),

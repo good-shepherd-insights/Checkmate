@@ -8,13 +8,17 @@ import {
 	useParams,
 } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { SWRConfig } from "swr";
+import { useTranslation } from "react-i18next";
 import { useMediaQuery, useTheme } from "@mui/material";
 import type { RootState } from "@/Types/state";
+import { useToast } from "@/Hooks/UseToast";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
 import { brandAsBeacon } from "@/saas/beacon/i18n";
 import { Shell } from "@/saas/beacon/Shell";
+import { Note } from "@/saas/beacon/ui";
 import { AddClient } from "@/saas/beacon/pages/AddClient";
 import { Clients } from "@/saas/beacon/pages/Clients";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
@@ -47,12 +51,14 @@ const HOME = (
 );
 const under = (pathname: string, paths: string[]) =>
 	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+// In place of a page whose account or websites didn't load
+const LoadFailed = () => <Note>{useTranslation().t("saas.beacon.loadFailed")}</Note>;
 
 // A website's pages open only for one of the team's live websites; any other address goes home
 const OwnSite = () => {
 	const { hostname } = useParams();
-	const sites = useSites().data;
-	if (!sites) return null;
+	const { data: sites, error } = useSites();
+	if (!sites) return error ? <LoadFailed /> : null;
 	return sites.some((s) => s.hostname === hostname && s.state === "live") ? (
 		<Outlet />
 	) : (
@@ -63,9 +69,9 @@ const OwnSite = () => {
 // No dashboard until connect has made the team's first website: every page is the welcome, which opens connect
 const SiteGate = () => {
 	const { pathname } = useLocation();
-	const me = useMe().data;
-	const sites = useSites().data;
-	if (!me || !sites) return null;
+	const { data: me, error: meError } = useMe();
+	const { data: sites, error } = useSites();
+	if (!me || !sites) return meError || error ? <LoadFailed /> : null;
 	const agencyHome = me.agency && !me.client; // an agency's own clients list needs no website
 	if (agencyHome || sites.length) return <Outlet />;
 	// one address for it, so no website's menu is drawn around it
@@ -88,8 +94,8 @@ const Home = () => {
 
 // An agency's pages; anyone else is sent home. The server refuses them their data regardless.
 const AgencyOnly = ({ children }: { children: ReactNode }) => {
-	const me = useMe().data;
-	if (!me) return null;
+	const { data: me, error } = useMe();
+	if (!me) return error ? <LoadFailed /> : null;
 	return me.agency ? children : HOME;
 };
 const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
@@ -111,6 +117,8 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const signIn = under(pathname, SIGN_IN);
 	const open = signIn || under(pathname, OPEN);
 	const me = useMe(Boolean(hosted && signedIn && !open));
+	const { t } = useTranslation();
+	const { toastError } = useToast();
 
 	if (hosted === null) return null; // not known yet: nothing, rather than a screen in the wrong theme
 	if (!hosted) return children;
@@ -144,7 +152,17 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 				<Routes>
 					<Route
 						path="/beacon"
-						element={<Shell />}
+						element={
+							// a read on any Beacon page that fails says so once, rather than leaving the page empty
+							<SWRConfig
+								value={{
+									onError: () =>
+										toastError(t("saas.beacon.loadFailed"), { toastId: "loadFailed" }),
+								}}
+							>
+								<Shell />
+							</SWRConfig>
+						}
 					>
 						<Route element={<SiteGate />}>
 							<Route
@@ -231,6 +249,6 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 		);
 	if (pathname === "/") return HOME;
 	if (!signedIn || superadmin) return children;
-	if (!me.data) return me.error ? children : null; // not known yet: nothing, rather than a screen a customer can't use
+	if (!me.data) return me.error ? <LoadFailed /> : null; // not known yet: nothing, rather than a screen a customer can't use
 	return me.data.agency || me.data.client ? children : HOME;
 };

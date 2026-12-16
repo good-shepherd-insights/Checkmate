@@ -40,8 +40,7 @@ export const AddClient = () => {
 		if (!client) return;
 		if (connect) {
 			// into the new client's team, then straight to connect for their first website
-			await switchTeam(client.data.teamId, "/beacon");
-			await addWebsite.add();
+			if (await switchTeam(client.data.teamId, "/beacon")) await addWebsite.add();
 		} else navigate("/beacon/clients");
 	};
 	return (

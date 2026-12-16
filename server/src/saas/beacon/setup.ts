@@ -31,14 +31,14 @@ export const createSetup = (
 	returnUrl: () => string
 ) => {
 	const connect = <T>(path: string, init: RequestInit = {}) => {
-		if (!config.connect) throw new AppError(saasErrors.notConfigured, { message: "connect is not set up", service: SERVICE_NAME });
+		if (!config.connect) throw new AppError(saasErrors.notConfigured, { service: SERVICE_NAME });
 		return callJson<T>("connect", `${config.connect.url}${path}`, { ...init, token: config.connect.apiKey });
 	};
 
 	// The site's real host, from the records Cloudflare copied into the zone when connect added it
 	const originOf = async (session: ConnectSession): Promise<string> => {
 		if (!config.cloudflareDnsToken || !session.zone || !session.domain)
-			throw new AppError(saasErrors.notConfigured, { message: "No way to read the zone's records", service: SERVICE_NAME });
+			throw new AppError(saasErrors.notConfigured, { service: SERVICE_NAME, details: { missing: "zone records" } });
 		const { result } = await callJson<{ result: DnsRecord[] }>(
 			"Cloudflare",
 			`https://api.cloudflare.com/client/v4/zones/${session.zone.id}/dns_records?name=${encodeURIComponent(session.domain)}`,

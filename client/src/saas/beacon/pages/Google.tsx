@@ -35,7 +35,7 @@ export const Google = () => {
 	const connected = Boolean(status?.email);
 	const { data: site, error } = useGoogleSite(hostname, connected);
 	const { data: renders } = useSiteData<Renders>(site ? hostname : undefined, "/renders");
-	const { data: pages } = useInspections(
+	const { data: pages, error: inspectError } = useInspections(
 		hostname,
 		renders?.pages.map((p) => p.path)
 	);
@@ -254,7 +254,9 @@ export const Google = () => {
 				>
 					<DataTable
 						emptyViewText={
-							renders && !pages ? t("saas.beacon.google.checking") : undefined
+							renders && !pages && !inspectError
+								? t("saas.beacon.google.checking")
+								: undefined
 						}
 						data={(pages ?? []).map((p) => ({ ...p, id: p.path }))}
 						headers={[

@@ -9,7 +9,7 @@ import { AppError } from "@/utils/AppError.js";
  */
 export const createBeaconClient = (config: SaasConfig["beacon"]) => {
 	const call = <T>(path: string, init: RequestInit = {}) => {
-		if (!config) throw new AppError(saasErrors.notConfigured, { message: "Beacon is not set up", service: "beacon" });
+		if (!config) throw new AppError(saasErrors.notConfigured, { service: "beacon" });
 		return callJson<T>("Beacon", `${config.url}${path}`, { ...init, token: config.token });
 	};
 	const site = (hostname: string) => `/sites/${encodeURIComponent(hostname)}`;
