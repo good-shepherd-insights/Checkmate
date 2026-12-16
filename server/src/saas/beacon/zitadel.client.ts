@@ -29,6 +29,19 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 		});
 	};
 	const projectId = () => config?.projectId ?? "";
+	// a list call answers one page (100 by default, zitadel.com/docs/apis/resources/user_service_v2/user-service-list-users): read to totalResult
+	const all = async <T>(path: string, body: object, orgId?: string) => {
+		const items: T[] = [];
+		for (;;) {
+			const page = await call<{ result?: T[]; details?: { totalResult?: string } }>(
+				path,
+				{ ...body, query: { offset: items.length, limit: 100 } },
+				orgId
+			);
+			items.push(...(page.result ?? []));
+			if (!page.result?.length || items.length >= Number(page.details?.totalResult ?? 0)) return items;
+		}
+	};
 
 	/**
 	 * Invited again: someone in this organization whose invite lapsed (codes last 72h by default) gets a new code. Zitadel's
@@ -115,7 +128,7 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 			return name;
 		},
 
-		// A new customer's organization; agency.ts's addCustomer links it, sets it up, and deletes it on any failure
+		// A new customer's organization; agency.service.ts's addCustomer links it, sets it up, and deletes it on any failure
 		createOrg: async (name: string) => {
 			try {
 				return (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId;
@@ -149,11 +162,11 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 
 		members: async (orgId: string): Promise<Member[]> => {
 			const [users, grants] = await Promise.all([
-				call<{ result?: ZitadelUser[] }>("/v2/users", { queries: [{ organizationIdQuery: { organizationId: orgId } }] }),
-				call<{ result?: { userId: string; roleKeys?: string[] }[] }>("/management/v1/users/grants/_search", {}, orgId),
+				all<ZitadelUser>("/v2/users", { queries: [{ organizationIdQuery: { organizationId: orgId } }] }),
+				all<{ userId: string; roleKeys?: string[] }>("/management/v1/users/grants/_search", {}, orgId),
 			]);
-			const admins = new Set((grants.result ?? []).filter((g) => g.roleKeys?.includes(ADMIN_ROLE)).map((g) => g.userId));
-			return (users.result ?? [])
+			const admins = new Set(grants.filter((g) => g.roleKeys?.includes(ADMIN_ROLE)).map((g) => g.userId));
+			return users
 				.filter((u) => u.human)
 				.map((u) => ({
 					userId: u.userId,
