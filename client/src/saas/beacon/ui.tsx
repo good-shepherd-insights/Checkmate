@@ -147,42 +147,29 @@ export const PageHead = ({
 	</Stack>
 );
 
-// Columns that fit: four KPIs across on a desktop, two on a phone
+// Columns that fit: four KPIs across on a desktop (two on a phone), three cards, or two (wide: the first spans two of
+// three columns); cards stack on a phone
 export const Grid = ({
 	columns = 4,
 	children,
 }: {
-	columns?: 1 | 2 | 3 | 4;
+	columns?: 4 | 3 | 2 | "wide";
 	children: ReactNode;
 }) => (
 	<Box
 		display="grid"
 		gap={LAYOUT.MD}
 		gridTemplateColumns={{
-			// Only the four KPIs pair up on a phone; card grids stack
-			xs: columns === 4 ? "repeat(2, minmax(0, 1fr))" : "1fr",
-			md: `repeat(${columns}, minmax(0, 1fr))`,
-		}}
-		gridAutoRows={{ md: "minmax(0, 1fr)" }}
-	>
-		{children}
-	</Box>
-);
-
-// Two cards side by side on a desktop (wide: the first spans two of three columns), stacked on a phone
-export const Split = ({
-	wide = false,
-	children,
-}: {
-	wide?: boolean;
-	children: ReactNode;
-}) => (
-	<Box
-		display="grid"
-		gap={LAYOUT.MD}
-		gridTemplateColumns={{
-			xs: "minmax(0, 1fr)",
-			md: wide ? "minmax(0, 2fr) minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",
+			xs:
+				columns === 4
+					? "repeat(2, minmax(0, 1fr))"
+					: columns === 3
+						? "1fr"
+						: "minmax(0, 1fr)",
+			md:
+				columns === "wide"
+					? "minmax(0, 2fr) minmax(0, 1fr)"
+					: `repeat(${columns}, minmax(0, 1fr))`,
 		}}
 		gridAutoRows={{ md: "minmax(0, 1fr)" }}
 	>

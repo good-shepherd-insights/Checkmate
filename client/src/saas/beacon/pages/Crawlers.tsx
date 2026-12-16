@@ -18,7 +18,7 @@ export const Crawlers = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.crawlers.title")}
+				title={t("saas.beacon.nav.crawlers")}
 				sub={t("saas.beacon.crawlers.lead")}
 				actions={
 					<RangePicker

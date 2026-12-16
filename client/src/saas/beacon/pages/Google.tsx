@@ -19,7 +19,7 @@ import {
 	useSiteData,
 	type Renders,
 } from "@/saas/beacon/api";
-import { Card, Grid, Kpi, Narrow, Note, PageHead, Split } from "@/saas/beacon/ui";
+import { Card, Grid, Kpi, Narrow, Note, PageHead } from "@/saas/beacon/ui";
 
 // saasErrors.googleLost (the refresh token stopped working) and googleNoProperty
 const LOST = 409;
@@ -77,7 +77,7 @@ export const Google = () => {
 	if (!status.available)
 		return (
 			<>
-				<PageHead title={t("saas.beacon.google.title")} />
+				<PageHead title={t("saas.beacon.nav.google")} />
 				<Note>{t("saas.beacon.google.unavailable")}</Note>
 			</>
 		);
@@ -95,7 +95,7 @@ export const Google = () => {
 
 	const head = (sub: string, actions?: ReactNode) => (
 		<PageHead
-			title={t("saas.beacon.google.title")}
+			title={t("saas.beacon.nav.google")}
 			sub={sub}
 			actions={actions}
 		/>
@@ -169,7 +169,7 @@ export const Google = () => {
 				gridTemplateRows={{ md: "repeat(2, minmax(0, 1fr))" }}
 				minHeight={0}
 			>
-				<Split wide>
+				<Grid columns="wide">
 					<Card
 						scroll
 						title={t("saas.beacon.google.search", { days: site?.days ?? "" })}
@@ -269,7 +269,7 @@ export const Google = () => {
 							]}
 						/>
 					</Card>
-				</Split>
+				</Grid>
 				<Card
 					scroll
 					title={t("saas.beacon.google.indexed")}

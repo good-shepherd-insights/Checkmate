@@ -31,7 +31,7 @@ export const Settings = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.settings.title")}
+				title={t("saas.beacon.nav.settings")}
 				sub={t("saas.beacon.settings.lead")}
 			/>
 			<Card title={t("saas.beacon.settings.alerts")}>

@@ -45,7 +45,7 @@ export const More = ({ monitoring }: { monitoring?: boolean }) => {
 		<>
 			<PageHead title={t("saas.beacon.nav.more")} />
 			{monitoring ? (
-				<Card title={t("saas.beacon.more.monitoring")}>
+				<Card title={t("saas.beacon.nav.monitoring")}>
 					{getMenu(t, roles)
 						.flatMap((group) => group.items)
 						.filter(
@@ -76,7 +76,7 @@ export const More = ({ monitoring }: { monitoring?: boolean }) => {
 					})}
 				</Card>
 			)}
-			<Card title={t("saas.beacon.more.account")}>
+			<Card title={t("saas.beacon.nav.account")}>
 				{row(t("saas.beacon.nav.signOut"), undefined, { onClick: signOut })}
 			</Card>
 		</>

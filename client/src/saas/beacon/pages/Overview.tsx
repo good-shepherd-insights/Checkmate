@@ -27,7 +27,6 @@ import {
 	PageHead,
 	RangePicker,
 	RANGES,
-	Split,
 	Step,
 	Note,
 	type Range,
@@ -124,7 +123,7 @@ export const Overview = () => {
 				gap={LAYOUT.MD}
 				sx={{ "& > *": { md: { flex: 1, minHeight: 0 } } }}
 			>
-				<Split wide>
+				<Grid columns="wide">
 					<Card
 						scroll
 						title={t("saas.beacon.overview.perDay")}
@@ -143,7 +142,7 @@ export const Overview = () => {
 						hostname={hostname}
 						data={pagespeed}
 					/>
-				</Split>
+				</Grid>
 				<Grid columns={3}>
 					<Card
 						scroll
@@ -207,7 +206,7 @@ export const Overview = () => {
 								state={
 									renders && ready === renders.sitemap_pages && ready ? "done" : "now"
 								}
-								title={t("saas.beacon.overview.pages")}
+								title={t("saas.beacon.overview.pagesReady")}
 								note={t("saas.beacon.overview.pagesNote")}
 							/>
 							<Step

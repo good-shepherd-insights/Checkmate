@@ -39,10 +39,8 @@ i18n.addResourceBundle(
 				},
 				more: {
 					website: "Your website",
-					monitoring: "Monitoring",
 					googleNote: "Search clicks and indexing",
 					pagespeedNote: "Lighthouse scores and speed",
-					account: "Your account",
 					settingsNote: "Alerts and team",
 					addNote: "Connect another domain",
 				},
@@ -87,7 +85,6 @@ i18n.addResourceBundle(
 					domainNote: "Your domain runs through Beacon",
 					monitor: "Website monitor on",
 					monitorNote: "We check your site every minute and email you if it goes down",
-					pages: "Pages ready for crawlers",
 					pagesNote: "Search and AI crawlers get complete pages",
 					google: "Connect Google",
 					googleNote: "See search clicks and which pages Google indexed",
@@ -115,7 +112,6 @@ i18n.addResourceBundle(
 					pageFailed: "Failed",
 				},
 				uptime: {
-					title: "Uptime",
 					lead: "How often your website answered, how fast, and every time it went down.",
 					response: "Average response",
 					checks: "Checks",
@@ -133,7 +129,6 @@ i18n.addResourceBundle(
 					noResponse: "No response",
 				},
 				pages: {
-					title: "Pages",
 					lead: "Every page in your sitemap, as search and AI crawlers get it.",
 					count_one: "{{pages}} page, sitemap read {{read}}",
 					count_other: "{{pages}} pages, sitemap read {{read}}",
@@ -149,13 +144,11 @@ i18n.addResourceBundle(
 					note: "Refresh chosen fetches the pages you tick fresh from your site now. Clear cache makes every page and image load fresh from your site.",
 				},
 				crawlers: {
-					title: "Crawlers",
 					lead: "Which search and AI crawlers read your site, and how often.",
 					perDay: "Visits per day",
 					every: "Every crawler",
 				},
 				google: {
-					title: "Google",
 					lead: "How Google finds, reads and shows your site.",
 					connectedAs:
 						"How Google finds, reads and shows your site. Connected as {{email}}.",
@@ -200,7 +193,6 @@ i18n.addResourceBundle(
 					as: { MOBILE: "Mobile", DESKTOP: "Desktop" },
 				},
 				settings: {
-					title: "Settings",
 					lead: "Your alerts and team.",
 					alerts: "Alerts",
 					alertEmail: "Email me when my site goes down",
@@ -217,7 +209,6 @@ i18n.addResourceBundle(
 					sendInvite: "Send invitation",
 				},
 				pagespeed: {
-					title: "PageSpeed",
 					lead: "How fast {{hostname}} loads and how well it is built, from Google's Lighthouse test on a {{strategy}}.",
 					strategy: { mobile: "phone", desktop: "computer" },
 					checked: "Last checked {{when}}.",
@@ -275,7 +266,6 @@ i18n.addResourceBundle(
 				loadFailed: "This didn't load. Reload the page to try again.",
 				failed: "That didn't work. Try again in a moment.",
 				clients: {
-					title: "Clients",
 					lead: "Every client's websites, uptime and crawler visits in one place. Open a client to see their dashboard as they do.",
 					add: "Add client",
 					clients: "Clients",
@@ -294,7 +284,6 @@ i18n.addResourceBundle(
 					noMonitor: "No monitor",
 					waiting: "Waiting",
 					uptime: "Uptime, 30 days",
-					visitsCol: "Crawler visits, 30 days",
 					open: "Open dashboard",
 					openFor: "Open dashboard for {{client}}",
 				},
@@ -307,14 +296,12 @@ i18n.addResourceBundle(
 					createConnect: "Create and connect their domain",
 				},
 				team: {
-					title: "Team",
 					lead: "People at {{agency}} who can manage your clients.",
 					people: "People",
 					memberRole: "Member: manages clients",
 					adminRole: "Admin: manages clients and the team",
 				},
 				tools: {
-					title: "Site tools",
 					checkNow: "Check now",
 					settings: "Settings",
 					hosting: "Hosting",
@@ -401,7 +388,6 @@ i18n.addResourceBundle(
 					liveNote: "Checked every minute, alerts by email",
 				},
 				profile: {
-					title: "Your profile",
 					lead: "How you sign in to Beacon.",
 					details: "Name and email",
 					name: "Name",
@@ -441,7 +427,6 @@ i18n.addResourceBundle(
 // Upstream strings a customer or agency can reach that name Checkmate: "Checkmate" becomes Beacon in every locale
 const NAMED = [
 	"pages.checks.header.description",
-	"pages.statusPages.form.basicInfo.option.customDomain.helper",
 	"pages.proxies.form.server.description",
 	"components.egressBanner.degraded",
 	"components.egressBanner.degradedNoTime",

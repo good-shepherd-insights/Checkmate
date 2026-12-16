@@ -10,7 +10,7 @@ export const Team = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.team.title")}
+				title={t("saas.beacon.nav.team")}
 				sub={t("saas.beacon.team.lead", { agency })}
 			/>
 			<TeamCard

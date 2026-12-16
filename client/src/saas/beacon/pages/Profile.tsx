@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import type { RootState } from "@/Types/state";
 import { useSignInStatus } from "@/saas/beacon/api";
-import { Card, PageHead, Row, Split } from "@/saas/beacon/ui";
+import { Card, Grid, PageHead, Row } from "@/saas/beacon/ui";
 
 // The signed-in person as the session knows them; the password is changed on the login, which owns it
 export const Profile = () => {
@@ -13,10 +13,10 @@ export const Profile = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.profile.title")}
+				title={t("saas.beacon.nav.profile")}
 				sub={t("saas.beacon.profile.lead")}
 			/>
-			<Split>
+			<Grid columns={2}>
 				<Card title={t("saas.beacon.profile.details")}>
 					<Row
 						title={t("saas.beacon.profile.name")}
@@ -39,7 +39,7 @@ export const Profile = () => {
 						)}
 					</Row>
 				</Card>
-			</Split>
+			</Grid>
 		</>
 	);
 };

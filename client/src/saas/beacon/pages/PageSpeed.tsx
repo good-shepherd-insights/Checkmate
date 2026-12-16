@@ -16,7 +16,7 @@ import {
 	PageHead,
 	RangePicker,
 	RANGES,
-	Split,
+	Grid,
 	type Range,
 } from "@/saas/beacon/ui";
 
@@ -47,7 +47,7 @@ export const PageSpeed = () => {
 		return (
 			<>
 				<PageHead
-					title={t("saas.beacon.pagespeed.title")}
+					title={t("saas.beacon.nav.pagespeed")}
 					sub={lead}
 				/>
 				{/* One block, so the page's last-child stretch leaves both cards at their own height */}
@@ -70,7 +70,7 @@ export const PageSpeed = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.pagespeed.title")}
+				title={t("saas.beacon.nav.pagespeed")}
 				sub={`${lead} ${t("saas.beacon.pagespeed.checked", { when: formatDate(latest.createdAt, "dateTimeShort") })}`}
 				actions={
 					<RangePicker
@@ -79,7 +79,7 @@ export const PageSpeed = () => {
 					/>
 				}
 			/>
-			<Split wide>
+			<Grid columns="wide">
 				<Stack
 					gap={LAYOUT.MD}
 					minHeight={0}
@@ -137,7 +137,7 @@ export const PageSpeed = () => {
 						/>
 					))}
 				</Card>
-			</Split>
+			</Grid>
 		</>
 	);
 };

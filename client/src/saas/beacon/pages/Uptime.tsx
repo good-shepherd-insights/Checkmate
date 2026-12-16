@@ -50,7 +50,7 @@ export const Uptime = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.uptime.title")}
+				title={t("saas.beacon.nav.uptime")}
 				sub={t("saas.beacon.uptime.lead")}
 				actions={
 					<RangePicker

@@ -20,7 +20,7 @@ import {
 } from "@/saas/beacon/api";
 import { useCacheActions } from "@/saas/beacon/cache";
 import { useCrawlerColumns } from "@/saas/beacon/columns";
-import { Card, Chip, Note, PageHead, Row, Split } from "@/saas/beacon/ui";
+import { Card, Chip, Grid, Note, PageHead, Row } from "@/saas/beacon/ui";
 
 const CRAWLER_DAYS = 30;
 // What a change in the site's history was, from its route: "<METHOD> <last part of the route>"
@@ -90,7 +90,7 @@ export const SiteTools = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.tools.title")}
+				title={t("saas.beacon.nav.siteTools")}
 				sub={hostname}
 				actions={
 					<>
@@ -105,7 +105,7 @@ export const SiteTools = () => {
 					</>
 				}
 			/>
-			<Split wide>
+			<Grid columns="wide">
 				<Card
 					scroll
 					title={t("saas.beacon.tools.settings")}
@@ -220,8 +220,8 @@ export const SiteTools = () => {
 					))}
 					<Note>{t("saas.beacon.tools.checkNote")}</Note>
 				</Card>
-			</Split>
-			<Split wide>
+			</Grid>
+			<Grid columns="wide">
 				<Card
 					scroll
 					title={t("saas.beacon.tools.crawlers", { days: CRAWLER_DAYS })}
@@ -253,7 +253,7 @@ export const SiteTools = () => {
 						]}
 					/>
 				</Card>
-			</Split>
+			</Grid>
 		</>
 	);
 };

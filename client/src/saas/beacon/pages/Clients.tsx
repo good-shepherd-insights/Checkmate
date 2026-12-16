@@ -44,7 +44,7 @@ export const Clients = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.clients.title")}
+				title={t("saas.beacon.nav.clients")}
 				sub={t("saas.beacon.clients.lead")}
 				actions={
 					isAdmin && (
@@ -160,7 +160,7 @@ export const Clients = () => {
 						},
 						{
 							id: "visitsCol",
-							content: t("saas.beacon.clients.visitsCol"),
+							content: t("saas.beacon.clients.visits"),
 							render: (l) =>
 								l.site?.crawlerVisits == null
 									? PLACEHOLDER

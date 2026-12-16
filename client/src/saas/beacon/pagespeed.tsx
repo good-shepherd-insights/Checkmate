@@ -244,7 +244,7 @@ export const PageSpeedCard = ({
 	return (
 		<Card
 			scroll
-			title={t("saas.beacon.pagespeed.title")}
+			title={t("saas.beacon.nav.pagespeed")}
 			aside={
 				<Button
 					component={RouterLink}

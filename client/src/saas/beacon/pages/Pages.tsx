@@ -57,7 +57,7 @@ export const Pages = () => {
 	return (
 		<>
 			<PageHead
-				title={t("saas.beacon.pages.title")}
+				title={t("saas.beacon.nav.pages")}
 				sub={t("saas.beacon.pages.lead")}
 				actions={
 					isAdmin && (
