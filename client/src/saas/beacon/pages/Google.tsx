@@ -1,5 +1,5 @@
 import { DataTable } from "@/Components/design-elements";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
@@ -7,6 +7,7 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { LAYOUT } from "@/Utils/Theme/constants";
+import { Dialog } from "@/Components/inputs";
 import { formatNumber, formatPercentage, PLACEHOLDER } from "@/Utils/FormatUtils";
 import { useFormatDate } from "@/Hooks/useFormatDate";
 import { useDelete, useLazyGet } from "@/Hooks/UseApi";
@@ -40,7 +41,8 @@ export const Google = () => {
 		renders?.pages.map((p) => p.path)
 	);
 	const { get } = useLazyGet<{ url: string }>();
-	const { deleteFn } = useDelete();
+	const { deleteFn, loading: disconnecting } = useDelete();
+	const [confirming, setConfirming] = useState(false);
 	const connect = async () => {
 		// with credentials, so an API on another origin of the same site still stores the cookie that binds the callback to this browser
 		const res = await get(`/saas/google/start?hostname=${encodeURIComponent(hostname)}`, {
@@ -50,6 +52,7 @@ export const Google = () => {
 	};
 	const disconnect = async () => {
 		await deleteFn("/saas/google");
+		setConfirming(false);
 		refetch();
 	};
 	const outcome = search.get("google");
@@ -115,13 +118,26 @@ export const Google = () => {
 			</>
 		);
 
+	// one connection serves every website on the account, so it is asked first
 	const disconnectButton = isAdmin && (
-		<Button
-			variant="outlined"
-			onClick={disconnect}
-		>
-			{t("saas.beacon.google.disconnect")}
-		</Button>
+		<>
+			<Button
+				variant="outlined"
+				onClick={() => setConfirming(true)}
+			>
+				{t("saas.beacon.google.disconnect")}
+			</Button>
+			<Dialog
+				open={confirming}
+				title={t("saas.beacon.google.disconnectTitle")}
+				content={t("saas.beacon.google.disconnectBody")}
+				confirmText={t("saas.beacon.google.disconnect")}
+				confirmColor="error"
+				onConfirm={disconnect}
+				onCancel={() => setConfirming(false)}
+				loading={disconnecting}
+			/>
+		</>
 	);
 	if (error)
 		return (

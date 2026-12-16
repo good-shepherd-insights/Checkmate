@@ -172,6 +172,9 @@ i18n.addResourceBundle(
 					lost: "Google stopped sharing your data with Beacon. Connect again to see new numbers.",
 					connectAgain: "Connect again",
 					disconnect: "Disconnect Google",
+					disconnectTitle: "Disconnect Google?",
+					disconnectBody:
+						"Google's numbers go away for every website on this account. Connecting again asks Google for permission again.",
 					search: "Google Search, last {{days}} days",
 					clicks: "Clicks",
 					impressions: "Impressions",
