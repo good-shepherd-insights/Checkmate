@@ -5,12 +5,11 @@ import type { BeaconClient, CrawlerReports } from "@/saas/beacon/beacon.client.j
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { alertName, type Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
-import { requireAdmin, send } from "@/saas/beacon/http.js";
+import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 import { NotificationModel } from "@/domain/notifications/notification.model.js";
 import { MonitorModel } from "@/domain/monitors/monitor.model.js";
 
-const hostParam = z.object({ hostname: z.string().min(1).max(253) });
 // The domain the person typed in Beacon; connect cleans and checks it, then opens with it in its box
 const addBody = z.object({ domain: z.string().trim().min(1).max(2048).optional() });
 const daysQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });

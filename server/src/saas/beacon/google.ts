@@ -6,7 +6,7 @@ import type { SaasConfig } from "@/saas/config.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { GoogleRepository } from "@/saas/beacon/google.repository.js";
 import { createGoogleService, STATE_TTL_MS } from "@/saas/beacon/google.service.js";
-import { requireAdmin, send } from "@/saas/beacon/http.js";
+import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
 
 const NONCE_COOKIE = "checkmate_google";
 const callbackQuery = z.object({ state: z.string(), code: z.string().optional(), error: z.string().optional() });
@@ -47,12 +47,12 @@ export const createGoogle = (
 	});
 
 	router.get("/sites/:hostname", async (req, res) => {
-		const hostname = await sites.ownedHostname(String(req.params.hostname));
+		const hostname = await sites.ownedHostname(hostParam.parse(req.params).hostname);
 		send(res, await google.summary(teamOf(req), hostname));
 	});
 
 	router.post("/sites/:hostname/pages", async (req, res) => {
-		const hostname = await sites.ownedHostname(String(req.params.hostname));
+		const hostname = await sites.ownedHostname(hostParam.parse(req.params).hostname);
 		const { paths } = pagesBody.parse(req.body);
 		send(res, await google.inspect(teamOf(req), hostname, paths));
 	});

@@ -16,6 +16,7 @@ import { createSitesRouter } from "@/saas/beacon/sites.js";
 import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { saasErrors } from "@/saas/saas.errors.js";
+import { hostParam } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 import { monitorErrors } from "@/domain/monitors/monitor.errors.js";
 
@@ -103,7 +104,7 @@ export const mountBeacon = (
 	});
 	// The Powered by Beacon badge: customers and agencies can't change it, only the operator, and only on a linked site
 	operator.patch("/sites/:hostname/badge", async (req, res) => {
-		const hostname = String(req.params.hostname);
+		const { hostname } = hostParam.parse(req.params);
 		const badge = badgeBody.parse(req.body);
 		if (!(await runAsSystem(() => sites.exists(hostname)))) throw new AppError(saasErrors.siteNotFound, { service: "beaconOperator" });
 		res.json({ success: true, msg: "Badge saved", data: await beacon.update(hostname, badge) });
