@@ -9,6 +9,10 @@ export class IdentitiesRepository {
 
 	isLinked = async (userId: string): Promise<boolean> => (await IdentityModel.exists({ userId })) !== null;
 
+	unlink = async (subject: string): Promise<void> => {
+		await IdentityModel.deleteOne({ subject });
+	};
+
 	link = async (subject: string, userId: string): Promise<void> => {
 		await IdentityModel.create({ subject, userId });
 	};

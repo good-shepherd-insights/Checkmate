@@ -26,6 +26,12 @@ const emailHeld = (error: unknown): never => {
 	throw error;
 };
 
+// Only "no such user" means missing: any other failure still stops the sign-in, and no link is dropped
+const missing = (error: unknown): null => {
+	if (error instanceof AppError && error.status === 404) return null;
+	throw error;
+};
+
 // What the browser carries between the redirect out and the callback, signed with the JWT secret
 type PendingSignIn = { state: string; nonce: string; verifier: string };
 
@@ -181,15 +187,18 @@ export class OidcService implements IOidcService {
 	private provision = async (customer: string, sub: string, person: Person, role: UserRole[]): Promise<UserResponse> => {
 		const { email, firstName, lastName } = person;
 		const linkedUserId = await this.identitiesRepository.findUserIdBySubject(sub);
+		// a link to a user deleted in Checkmate counts as none: it goes, and this is a first sign-in again
+		const linked = linkedUserId ? await this.usersRepository.findById(linkedUserId).catch(missing) : null;
+		if (linkedUserId && !linked) await this.identitiesRepository.unlink(sub);
 		// checked before the team is made, so a refused first sign-in leaves nothing behind; the duplicate key below covers a race
-		const holder = linkedUserId ? null : await this.usersRepository.findByEmail(email).catch(() => null);
+		const holder = linked ? null : await this.usersRepository.findByEmail(email).catch(() => null);
 		if (holder) {
 			this.logger.warn({ holderId: holder.id, holderTeamId: holder.teamId, customer }, "A first sign-in's email is held by another user");
 			throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
 		}
 		const { teamId } = await this.customersRepository.findOrCreate(customer);
-		if (linkedUserId) {
-			const existing = await this.usersRepository.findById(linkedUserId);
+		if (linked) {
+			const existing = linked;
 			if (existing.teamId !== teamId) throw new AppError(oidcErrors.otherCustomer, { service: SERVICE_NAME });
 			const sameRole = existing.role.length === role.length && existing.role.every((r) => role.includes(r));
 			const same = sameRole && existing.firstName === firstName && existing.lastName === lastName && existing.email === email;
