@@ -150,6 +150,8 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 				replace
 			/>
 		);
+	// upstream's Logs are the operator's (the server refuses anyone else their data), so a typed URL goes home too
+	if (!superadmin && under(pathname, ["/logs"])) return HOME;
 	if (pathname === "/beacon" || pathname.startsWith("/beacon/"))
 		return (
 			<ProtectedRoute>
