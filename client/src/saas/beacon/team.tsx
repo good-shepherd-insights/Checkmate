@@ -88,6 +88,7 @@ export const TeamCard = ({
 		const person = { email, firstName: firstName.trim(), lastName: lastName.trim() };
 		if (await post("/saas/team/members", { ...person, admin })) {
 			setInviting(false);
+			setAdmin(false);
 			setFirstName("");
 			setLastName("");
 			refetch();
