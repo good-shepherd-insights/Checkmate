@@ -10,12 +10,13 @@ import { createBeaconClient, createCrawlerReports } from "@/saas/beacon/beacon.c
 import { createGoogle } from "@/saas/beacon/google.js";
 import { createSetup } from "@/saas/beacon/setup.js";
 import { SitesRepository } from "@/saas/beacon/site.repository.js";
+import { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
+import { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
 import { createSitesRouter } from "@/saas/beacon/sites.js";
 import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
-import { MonitorModel } from "@/domain/monitors/monitor.model.js";
 import { monitorErrors } from "@/domain/monitors/monitor.errors.js";
 
 const webhookBody = z.object({ session: z.object({ id: z.string().min(1).max(64) }) });
@@ -50,10 +51,20 @@ export const mountBeacon = (
 ) => {
 	const beacon = createBeaconClient(config.beacon);
 	const sites = new SitesRepository();
+	const sessions = new ConnectSessionsRepository();
+	const monitors = new SiteMonitorsRepository();
 	const zitadel = createZitadelClient(config.zitadel, services.logger);
-	const setup = createSetup(config, beacon, sites, services, () => `${services.settingsService.getSettings().clientHost}/beacon/websites`);
+	const setup = createSetup(
+		config,
+		beacon,
+		sites,
+		sessions,
+		monitors,
+		services,
+		() => `${services.settingsService.getSettings().clientHost}/beacon/websites`
+	);
 	const crawlers = createCrawlerReports(beacon);
-	const agency = createAgency(customers, sites, zitadel, crawlers, services);
+	const agency = createAgency(customers, sites, sessions, zitadel, crawlers, services);
 
 	// connect's events: no sign-in but connect's signature; only the session id is used, the rest is read back from connect
 	app.post("/api/v1/saas/connect/webhook", async (req, res) => {
@@ -83,7 +94,7 @@ export const mountBeacon = (
 			throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
 		for (const id of [monitorId, pagespeedMonitorId])
 			// the guard scopes exists() to the customer's team
-			if (id && !(known && (await runAsTeam(known.teamId, () => MonitorModel.exists({ _id: id })))))
+			if (id && !(known && (await runAsTeam(known.teamId, () => monitors.exists(id)))))
 				throw new AppError(monitorErrors.notFound, { message: `No monitor ${id} in the customer's team`, service: "beaconOperator" });
 		const customer = known ?? (await runAsSystem(() => customers.findOrCreate(externalId)));
 		const site = await runAsSystem(() => sites.link(hostname, customer.teamId, { userId, monitorId, pagespeedMonitorId }));

@@ -2,14 +2,14 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { answeredStatus, callJson } from "@/saas/beacon/http.js";
-import { ConnectSessionModel, type SiteDocument } from "@/saas/beacon/site.model.js";
+import type { SiteDocument } from "@/saas/beacon/site.model.js";
+import type { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
+import type { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
 import type { Monitor } from "@/domain/monitors/monitor.type.js";
-import { MonitorModel } from "@/domain/monitors/monitor.model.js";
-import { NotificationModel } from "@/domain/notifications/notification.model.js";
 
 const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
@@ -29,6 +29,8 @@ export const createSetup = (
 	config: Pick<SaasConfig, "connect" | "cloudflareDnsToken">,
 	beacon: BeaconClient,
 	sites: SitesRepository,
+	sessions: ConnectSessionsRepository,
+	monitors: SiteMonitorsRepository,
 	services: Pick<ApiServices, "monitorService" | "notificationsRepository" | "usersRepository" | "logger">,
 	returnUrl: () => string
 ) => {
@@ -54,7 +56,7 @@ export const createSetup = (
 	// The monitor first, then its alert; if the alert step fails the monitor is removed, so no monitor runs without one.
 	// A run that stopped before the site kept the ids left them behind: those are reused, never made twice.
 	const turnOnMonitor = async (teamId: string, userId: string, hostname: string): Promise<string> => {
-		const made = await MonitorModel.findOne({ teamId, type: "http", name: hostname, url: `https://${hostname}` }, { _id: 1 }).lean();
+		const made = await monitors.findMade(teamId, "http", hostname, `https://${hostname}`);
 		const monitorId = made
 			? String(made._id)
 			: (
@@ -68,7 +70,7 @@ export const createSetup = (
 		let alertId: string | undefined;
 		let madeAlert = false; // only what this run made is removed on failure: a reused monitor or alert may be the team's own
 		try {
-			const left = await NotificationModel.findOne({ teamId, notificationName: alertName(hostname) }, { _id: 1 }).lean();
+			const left = await monitors.findAlert(teamId, alertName(hostname));
 			alertId = left ? String(left._id) : undefined;
 			if (!alertId) {
 				const user = await runAsSystem(() => services.usersRepository.findById(userId));
@@ -100,10 +102,7 @@ export const createSetup = (
 
 	// Google's PageSpeed scores for the home page, tested as a phone the way Google ranks it; no alerts
 	const turnOnPageSpeed = async (teamId: string, userId: string, hostname: string): Promise<string> => {
-		const made = await MonitorModel.findOne(
-			{ teamId, type: "pagespeed", name: `${hostname} PageSpeed`, url: `https://${hostname}` },
-			{ _id: 1 }
-		).lean();
+		const made = await monitors.findMade(teamId, "pagespeed", `${hostname} PageSpeed`, `https://${hostname}`);
 		if (made) return String(made._id); // left by a run that stopped before the site kept its id
 		const monitor = await services.monitorService.createMonitor(teamId, userId, {
 			name: `${hostname} PageSpeed`,
@@ -144,7 +143,7 @@ export const createSetup = (
 				if (domain && answeredStatus(error) === 400) throw new AppError(saasErrors.notADomain, { service: SERVICE_NAME });
 				throw error;
 			});
-			await runAsSystem(() => ConnectSessionModel.create({ _id: session.id, teamId, userId }));
+			await runAsSystem(() => sessions.open(session.id, teamId, userId));
 			return { url: session.url };
 		},
 
@@ -156,7 +155,7 @@ export const createSetup = (
 			if (running.has(sessionId)) return false;
 			running.add(sessionId);
 			try {
-				const opened = await runAsSystem(() => ConnectSessionModel.findById(sessionId).lean());
+				const opened = await runAsSystem(() => sessions.find(sessionId));
 				if (!opened) return true; // not ours, or already live
 				const session = await connect<ConnectSession>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
 				if (session.status !== "live" || !session.domain) return true; // connect shows its own progress until then
@@ -187,9 +186,9 @@ export const createSetup = (
 					userId
 				);
 				// done: this session, and any older one where this team was told another owned the hostname
-				if (linked) await runAsSystem(() => ConnectSessionModel.deleteMany({ $or: [{ _id: sessionId }, { teamId, taken: hostname }] }));
+				if (linked) await runAsSystem(() => sessions.close(sessionId, teamId, hostname));
 				// another team owns the hostname: the session keeps it, so this team is told (GET /me) until it expires
-				else await runAsSystem(() => ConnectSessionModel.updateOne({ _id: sessionId }, { $set: { taken: hostname } }));
+				else await runAsSystem(() => sessions.markTaken(sessionId, hostname));
 				return true;
 			} finally {
 				running.delete(sessionId);

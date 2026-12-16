@@ -5,7 +5,7 @@ import rateLimit from "express-rate-limit";
 import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { ApiServices } from "@/config/services.api.js";
 import type { CrawlerReports } from "@/saas/beacon/beacon.client.js";
-import { ConnectSessionModel } from "@/saas/beacon/site.model.js";
+import type { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import type { Person, SignIn, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
@@ -60,6 +60,7 @@ const visits = (report: Crawlers) => report.daily.reduce((sum, day) => sum + Obj
 export const createAgency = (
 	customers: CustomersRepository,
 	sites: SitesRepository,
+	sessions: ConnectSessionsRepository,
 	zitadel: ZitadelClient,
 	crawlerReports: CrawlerReports,
 	services: Pick<ApiServices, "monitorService" | "settingsService" | "logger">
@@ -152,7 +153,7 @@ export const createAgency = (
 			name: own ? await zitadel.orgName(own.externalId) : null,
 			agency: agencyOf(own),
 			client: viewing ? { teamId: viewing.teamId, name: await zitadel.orgName(viewing.externalId) } : null,
-			taken: await ConnectSessionModel.distinct("taken"), // the guard keeps it to the team in view
+			taken: await sessions.taken(), // the guard keeps it to the team in view
 		});
 	});
 
