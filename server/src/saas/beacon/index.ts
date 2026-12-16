@@ -89,9 +89,9 @@ export const mountBeacon = (
 			SiteModel.findOneAndUpdate(
 				{ hostname },
 				{
-					$setOnInsert: { teamId: customer.teamId, hostname },
-					// with userId, provision turns on what is missing and is what marks the site live
-					$set: { state: userId ? "connecting" : "live", ...(monitorId && { monitorId }), ...(pagespeedMonitorId && { pagespeedMonitorId }) },
+					// with userId, provision turns on what is missing and is what marks a new site live; a live site is never taken down
+					$setOnInsert: { teamId: customer.teamId, hostname, ...(userId && { state: "connecting" }) },
+					$set: { ...(!userId && { state: "live" }), ...(monitorId && { monitorId }), ...(pagespeedMonitorId && { pagespeedMonitorId }) },
 				},
 				{ upsert: true, new: true }
 			)
