@@ -9,6 +9,7 @@ const { compile } = pkg;
 import mjml2html from "mjml";
 
 import MongoDB from "@/db/db.mongo.js";
+import { saas } from "@/saas/index.js";
 import { IDb } from "@/db/db.interface.js";
 import { ISettingsService, EnvConfig, SettingsService } from "@/domain/app-settings/app-settings.service.js";
 import { ICheckService, CheckService } from "@/domain/checks/check.service.js";
@@ -180,7 +181,7 @@ export const buildShared = async ({
 
 	// Services
 	const notificationMessageBuilder = new NotificationMessageBuilder();
-	const emailService = new EmailService(settingsService, fs, path, compile, mjml2html, nodemailer, logger);
+	const emailService = new EmailService(settingsService, fs, path, saas.brandTemplates(compile), mjml2html, nodemailer, logger);
 	const incidentService = new IncidentService(logger, incidentsRepository, monitorsRepository, usersRepository, notificationMessageBuilder);
 	const checkService = new CheckService(monitorsRepository, logger, checksRepository, checkRollupsRepository, geoChecksRepository);
 

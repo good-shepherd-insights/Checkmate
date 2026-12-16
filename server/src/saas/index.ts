@@ -34,6 +34,10 @@ export const saas = {
 	// config/services.worker.ts: each job runs as its monitor's team, or as system
 	scopeJobHandlers: (handlers: JobHandlers): JobHandlers => (saasConfig.enabled ? scopeJobHandlers(handlers) : handlers),
 
+	// config/services.shared.ts: every email says Beacon, not Checkmate; each template is rebranded once, as it compiles
+	brandTemplates: <T>(compile: (source: string) => T) =>
+		saasConfig.enabled ? (source: string) => compile(source.replaceAll("Checkmate", "Beacon")) : compile,
+
 	/**
 	 * config/routes.ts, before upstream's routers. Wraps upstream's auth lookup IN PLACE, so every router built
 	 * from it binds the caller's team after authentication, then mounts the hosted-only routes.
