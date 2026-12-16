@@ -78,5 +78,6 @@ A customer not seen yet is created, so billing can switch features on before the
 ## Known limits
 
 - The per-team limit uses the in-memory store: it counts per API process.
+- A website's Google page (search totals, top searches, sitemaps) and its Search Console property are kept for 10 minutes per API process.
 - Checkmate Connect backups do not include the `saas_*` collections. Back hosted mode up at the database.
 - Slack, Teams, Matrix, Pushover, Signalgrid, Mattermost, ntfy, Rocket.Chat and PagerDuty messages still name Checkmate: each provider builds its own text, with no shared hook short of editing 8 upstream files.

@@ -23,6 +23,7 @@ const SEARCH_DAYS = 28;
 const TOP_SEARCHES = 10;
 const INSPECT_CONCURRENCY = 4;
 const INSPECT_TTL_MS = 24 * 60 * 60_000;
+const SUMMARY_TTL_MS = 10 * 60_000; // Search Console data lags by days; this only spares Google the same calls on every visit
 
 // One team's Google connection: the refresh token, encrypted, and the account it belongs to
 interface GoogleDocument {
@@ -74,9 +75,25 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 		return discovered;
 	};
 
-	// shortcut: access tokens and page inspections live in this process's memory; a restart fetches them again
+	// shortcut: access tokens, page inspections, properties and site summaries live in this process's memory; a restart fetches them again
 	const accessTokens = new Map<string, { token: string; until: number }>();
 	const inspections = new Map<string, { page: Inspection; until: number }>();
+	const properties = new Map<string, { value: unknown; until: number }>();
+	const summaries = new Map<string, { value: unknown; until: number }>();
+
+	// A failed load throws before anything is kept, so an error is asked again on the next visit
+	const remember = async <T>(map: Map<string, { value: unknown; until: number }>, key: string, load: () => Promise<T>): Promise<T> => {
+		const hit = map.get(key);
+		if (hit && hit.until > Date.now()) return hit.value as T;
+		const value = await load();
+		map.set(key, { value, until: Date.now() + SUMMARY_TTL_MS });
+		return value;
+	};
+	// Another Google account may see other properties: connecting or disconnecting drops everything kept for the team
+	const forget = (teamId: string) => {
+		accessTokens.delete(teamId);
+		for (const map of [properties, summaries]) for (const key of map.keys()) if (key.startsWith(`${teamId}:`)) map.delete(key);
+	};
 
 	const accessToken = async (teamId: string) => {
 		const cached = accessTokens.get(teamId);
@@ -105,13 +122,14 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 		});
 
 	// The Search Console property for a hostname: the domain property, or the site's own URL
-	const propertyOf = async (teamId: string, hostname: string) => {
-		const { siteEntry = [] } = await gsc<{ siteEntry?: { siteUrl: string }[] }>(teamId, `${GSC_URL}/sites`);
-		const wanted = [`sc-domain:${hostname}`, `https://${hostname}/`, `https://www.${hostname}/`, `http://${hostname}/`];
-		const found = wanted.find((url) => siteEntry.some((s) => s.siteUrl === url));
-		if (!found) throw new AppError(saasErrors.googleNoProperty, { service: SERVICE_NAME });
-		return found;
-	};
+	const propertyOf = (teamId: string, hostname: string) =>
+		remember(properties, `${teamId}:${hostname}`, async () => {
+			const { siteEntry = [] } = await gsc<{ siteEntry?: { siteUrl: string }[] }>(teamId, `${GSC_URL}/sites`);
+			const wanted = [`sc-domain:${hostname}`, `https://${hostname}/`, `https://www.${hostname}/`, `http://${hostname}/`];
+			const found = wanted.find((url) => siteEntry.some((s) => s.siteUrl === url));
+			if (!found) throw new AppError(saasErrors.googleNoProperty, { service: SERVICE_NAME });
+			return found;
+		});
 	const siteUrl = (property: string) => `${GSC_URL}/sites/${encodeURIComponent(property)}`;
 	const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
@@ -180,7 +198,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 
 	router.delete("/", requireAdmin, async (req, res) => {
 		const row = await GoogleModel.findOneAndDelete({});
-		accessTokens.delete(teamOf(req));
+		forget(teamOf(req));
 		if (row)
 			await oauth()
 				.then((config) => client.tokenRevocation(config, crypto.decrypt(row.refreshToken)))
@@ -192,37 +210,40 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	router.get("/sites/:hostname", async (req, res) => {
 		const teamId = teamOf(req);
 		const hostname = await ownedHostname(String(req.params.hostname));
-		const property = await propertyOf(teamId, hostname);
-		const range = { startDate: day(SEARCH_DAYS), endDate: day(0), dataState: "all" };
-		const [totals, top, sitemaps] = await Promise.all([
-			gsc<{ rows?: { clicks: number; impressions: number; ctr: number; position: number }[] }>(
-				teamId,
-				`${siteUrl(property)}/searchAnalytics/query`,
-				range
-			),
-			gsc<{ rows?: { keys: string[]; clicks: number; impressions: number }[] }>(teamId, `${siteUrl(property)}/searchAnalytics/query`, {
-				...range,
-				dimensions: ["query"],
-				rowLimit: TOP_SEARCHES,
-			}),
-			gsc<{ sitemap?: { path: string; lastDownloaded?: string; errors?: string; warnings?: string; isPending?: boolean }[] }>(
-				teamId,
-				`${siteUrl(property)}/sitemaps`
-			),
-		]);
-		send(res, {
-			property,
-			days: SEARCH_DAYS,
-			totals: totals.rows?.[0] ?? { clicks: 0, impressions: 0, ctr: 0, position: null },
-			searches: (top.rows ?? []).map((r) => ({ query: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
-			sitemaps: (sitemaps.sitemap ?? []).map((s) => ({
-				path: s.path,
-				lastRead: s.lastDownloaded ?? null,
-				errors: Number(s.errors ?? 0),
-				warnings: Number(s.warnings ?? 0),
-				pending: s.isPending ?? false,
-			})),
+		const summary = await remember(summaries, `${teamId}:${hostname}`, async () => {
+			const property = await propertyOf(teamId, hostname);
+			const range = { startDate: day(SEARCH_DAYS), endDate: day(0), dataState: "all" };
+			const [totals, top, sitemaps] = await Promise.all([
+				gsc<{ rows?: { clicks: number; impressions: number; ctr: number; position: number }[] }>(
+					teamId,
+					`${siteUrl(property)}/searchAnalytics/query`,
+					range
+				),
+				gsc<{ rows?: { keys: string[]; clicks: number; impressions: number }[] }>(teamId, `${siteUrl(property)}/searchAnalytics/query`, {
+					...range,
+					dimensions: ["query"],
+					rowLimit: TOP_SEARCHES,
+				}),
+				gsc<{ sitemap?: { path: string; lastDownloaded?: string; errors?: string; warnings?: string; isPending?: boolean }[] }>(
+					teamId,
+					`${siteUrl(property)}/sitemaps`
+				),
+			]);
+			return {
+				property,
+				days: SEARCH_DAYS,
+				totals: totals.rows?.[0] ?? { clicks: 0, impressions: 0, ctr: 0, position: null },
+				searches: (top.rows ?? []).map((r) => ({ query: r.keys[0], clicks: r.clicks, impressions: r.impressions })),
+				sitemaps: (sitemaps.sitemap ?? []).map((s) => ({
+					path: s.path,
+					lastRead: s.lastDownloaded ?? null,
+					errors: Number(s.errors ?? 0),
+					warnings: Number(s.warnings ?? 0),
+					pending: s.isPending ?? false,
+				})),
+			};
 		});
+		send(res, summary);
 	});
 
 	router.post("/sites/:hostname/pages", async (req, res) => {
@@ -271,7 +292,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 				),
 			parsed.userId
 		);
-		accessTokens.delete(parsed.teamId);
+		forget(parsed.teamId);
 		back(parsed.hostname, "connected");
 	};
 
