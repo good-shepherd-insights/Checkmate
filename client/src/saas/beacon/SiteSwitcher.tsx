@@ -31,6 +31,7 @@ export const SiteSwitcher = ({ hostname }: { hostname?: string }) => {
 				endIcon={<Icon icon={ChevronDown} />}
 				onClick={(e) => setAnchor(e.currentTarget)}
 				aria-haspopup="menu"
+				aria-expanded={Boolean(anchor)}
 				aria-label={t("saas.beacon.nav.chooseWebsite")}
 				sx={{
 					bgcolor: theme.palette.background.default,

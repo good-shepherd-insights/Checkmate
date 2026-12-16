@@ -53,6 +53,8 @@ export const Card = ({
 				flex={1}
 				minHeight={0}
 				overflow={{ md: "auto" }}
+				// the browser lets Tab reach a box that scrolls: name it after the card
+				{...(typeof title === "string" && { role: "region", "aria-label": title })}
 			>
 				{children}
 			</Stack>
