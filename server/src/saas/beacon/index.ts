@@ -11,7 +11,7 @@ import { createSetup } from "@/saas/beacon/setup.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
 import { createSitesRouter } from "@/saas/beacon/sites.js";
 import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
-import { runAsSystem } from "@/saas/tenantContext.js";
+import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -21,6 +21,7 @@ const linkSiteBody = z.object({
 	hostname: z.string().min(1).max(253),
 	monitorId: z.string().optional(),
 	pagespeedMonitorId: z.string().optional(),
+	userId: z.string().optional(), // the Checkmate user whose email gets the down alert: given, any missing monitor is turned on
 });
 const badgeBody = z.object({ credit: z.boolean(), credit_position: z.enum(["right", "left", "bottom"]).optional() }).strict();
 const linkAgencyBody = z.object({ agencyExternalId: z.string().min(1).max(200) });
@@ -58,7 +59,7 @@ export const mountBeacon = (
 	if (!operator) return;
 	// Link a website already on Beacon to a customer (one added before the dashboard existed)
 	operator.post("/sites", async (req, res) => {
-		const { externalId, hostname, monitorId, pagespeedMonitorId } = linkSiteBody.parse(req.body);
+		const { externalId, hostname, monitorId, pagespeedMonitorId, userId } = linkSiteBody.parse(req.body);
 		await beacon.get(hostname); // must exist on Beacon, checked before the customer is made
 		const customer = await runAsSystem(() => customers.findOrCreate(externalId));
 		const linked = await runAsSystem(() => SiteModel.findOne({ hostname }, { teamId: 1 }).lean());
@@ -74,6 +75,11 @@ export const mountBeacon = (
 				{ upsert: true, new: true }
 			)
 		);
+		if (site && userId) {
+			if (!(await runAsSystem(() => services.usersRepository.findIdInTeam(userId, customer.teamId))))
+				throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
+			await runAsTeam(customer.teamId, () => setup.provision(site, customer.teamId, userId), userId);
+		}
 		res.json({ success: true, msg: "Website linked", data: { id: String(site?._id), teamId: customer.teamId } });
 	});
 	// The Powered by Beacon badge: customers and agencies can't change it, only the operator, and only on a linked site

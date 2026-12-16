@@ -2,7 +2,7 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { answeredStatus, callJson } from "@/saas/beacon/http.js";
-import { ConnectSessionModel, SiteModel } from "@/saas/beacon/site.model.js";
+import { ConnectSessionModel, SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
@@ -85,9 +85,22 @@ export const createSetup = (
 		return monitor.id;
 	};
 
+	// Turns on what a site is missing (uptime monitor with its alert, PageSpeed) and marks it live; run inside runAsTeam
+	const provision = async (site: SiteDocument & { _id: unknown }, teamId: string, userId: string) => {
+		let monitorId = site.monitorId ? String(site.monitorId) : null;
+		if (!monitorId) {
+			monitorId = await turnOnMonitor(teamId, userId, site.hostname);
+			// kept now, so a later step failing and a retry never makes a second monitor and alert
+			await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
+		}
+		const pagespeedMonitorId = site.pagespeedMonitorId ? String(site.pagespeedMonitorId) : await turnOnPageSpeed(teamId, userId, site.hostname);
+		await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
+	};
+
 	const running = new Set<string>();
 
 	return {
+		provision,
 		// Starts adding a website: the browser goes to the returned connect page
 		start: async (teamId: string, userId: string, ownerEmail?: string, domain?: string) => {
 			const session = await connect<{ id: string; url: string }>("/v1/sessions", {
@@ -131,14 +144,7 @@ export const createSetup = (
 						});
 						try {
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
-							let monitorId = site.monitorId ? String(site.monitorId) : null;
-							if (!monitorId) {
-								monitorId = await turnOnMonitor(teamId, userId, hostname);
-								// kept now, so a later step failing and connect retrying never makes a second monitor and alert
-								await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
-							}
-							const pagespeedMonitorId = site.pagespeedMonitorId ? String(site.pagespeedMonitorId) : await turnOnPageSpeed(teamId, userId, hostname);
-							await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
+							await provision(site, teamId, userId);
 						} catch (error) {
 							const failure = error instanceof Error ? error.message : String(error);
 							await SiteModel.updateOne({ _id: site._id }, { $set: { state: "failed", failure } });
