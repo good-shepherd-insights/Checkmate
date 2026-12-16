@@ -21,6 +21,7 @@ import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { setCollapsed } from "@/Features/UI/uiSlice";
 import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
+import { BackToClients } from "@/saas/beacon/SidebarBeacon";
 
 const URL_MAP: Record<string, string> = {
 	support: "https://discord.com/invite/NAb6H3UTjK",
@@ -161,7 +162,7 @@ export const Sidebar = () => {
 						</Box>
 					))}
 				</List>
-				<StarPrompt />
+				{hiddenSections.has("starPrompt") ? <BackToClients /> : <StarPrompt />}
 
 				<Divider
 					sx={{

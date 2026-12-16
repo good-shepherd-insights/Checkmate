@@ -536,12 +536,13 @@ const CreateMonitorPage = () => {
 	const hiddenTypes = useHiddenMonitorTypes();
 	const typeOptions = useMemo(
 		() =>
-			SelectableMonitorTypes.filter((type) => !hiddenTypes.has(type)).map((type) => ({
+			SelectableMonitorTypes.map((type) => ({
 				value: type,
 				label: t(`pages.common.monitors.monitorTypes.${monitorTypeLabelKey[type]}`),
-				description: t(
-					`pages.createMonitor.form.type.${monitorTypeLabelKey[type]}Description`
-				),
+				description: hiddenTypes.has(type)
+					? t("saas.lockedType")
+					: t(`pages.createMonitor.form.type.${monitorTypeLabelKey[type]}Description`),
+				disabled: hiddenTypes.has(type),
 			})),
 		[t, hiddenTypes]
 	);

@@ -76,6 +76,7 @@ import {
 	type TimeFormat,
 } from "@/Utils/TimeUtils";
 import { fontWeights } from "@/Utils/Theme/Palette";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 const SETTINGS_TABS = [
 	{
@@ -226,9 +227,13 @@ export const SettingsPage = () => {
 	const { toastError } = useToast();
 	const [searchParams, setSearchParams] = useSearchParams();
 
+	const hidden = useHiddenSections();
 	const visibleTabs = useMemo(
-		() => SETTINGS_TABS.filter((tab) => !("adminOnly" in tab) || isAdmin),
-		[isAdmin]
+		() =>
+			SETTINGS_TABS.filter(
+				(tab) => (!("adminOnly" in tab) || isAdmin) && !hidden.has(tab.key)
+			),
+		[isAdmin, hidden]
 	);
 
 	const requestedTab = searchParams.get("tab");
@@ -668,37 +673,39 @@ export const SettingsPage = () => {
 									}
 								/>
 								{/* About */}
-								<ConfigBox
-									title={t("pages.settings.form.about.title")}
-									subtitle=""
-									rightContent={
-										<Stack spacing={theme.spacing(LAYOUT.XXS)}>
-											<Typography variant="body1">
-												{t("common.appName")} {__APP_VERSION__}
-											</Typography>
-											<Typography
-												variant="body2"
-												sx={{ opacity: 0.6 }}
-											>
-												{t("pages.settings.form.about.developedBy")}
-											</Typography>
-											<Link
-												href="https://checkmate.so"
-												target="_blank"
-												rel="noopener noreferrer"
-											>
-												https://checkmate.so
-											</Link>
-											<Link
-												href="https://github.com/bluewave-labs/checkmate"
-												target="_blank"
-												rel="noopener noreferrer"
-											>
-												https://github.com/bluewave-labs/checkmate
-											</Link>
-										</Stack>
-									}
-								/>
+								{!hidden.has("about") && (
+									<ConfigBox
+										title={t("pages.settings.form.about.title")}
+										subtitle=""
+										rightContent={
+											<Stack spacing={theme.spacing(LAYOUT.XXS)}>
+												<Typography variant="body1">
+													{t("common.appName")} {__APP_VERSION__}
+												</Typography>
+												<Typography
+													variant="body2"
+													sx={{ opacity: 0.6 }}
+												>
+													{t("pages.settings.form.about.developedBy")}
+												</Typography>
+												<Link
+													href="https://checkmate.so"
+													target="_blank"
+													rel="noopener noreferrer"
+												>
+													https://checkmate.so
+												</Link>
+												<Link
+													href="https://github.com/bluewave-labs/checkmate"
+													target="_blank"
+													rel="noopener noreferrer"
+												>
+													https://github.com/bluewave-labs/checkmate
+												</Link>
+											</Stack>
+										}
+									/>
+								)}
 							</Stack>
 						)}
 

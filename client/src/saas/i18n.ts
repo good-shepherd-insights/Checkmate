@@ -6,6 +6,8 @@ i18n.addResourceBundle(
 	"translation",
 	{
 		saas: {
+			lockedType: "Not on this plan.",
+			notFound: "Page not found",
 			signIn: {
 				button: "Sign in with Beacon",
 				error: {

@@ -7,6 +7,7 @@ import { WHATS_NEW_ID } from "@/Components/whats-new/steps";
 import type { ApiResponse } from "@/Hooks/UseApi";
 import type { RootState } from "@/Types/state";
 import type { User } from "@/Types/User";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 // Fallback for roles that can't edit their own user (demo) and for when saving to the user fails
 const STORAGE_KEY = "whatsNewSeen";
@@ -34,9 +35,10 @@ export const useWhatsNew = () => {
 	const user = useSelector((state: RootState) => state.auth.user);
 	const [open, setOpen] = useState(false);
 	const handled = useRef(false);
+	const hidden = useHiddenSections().has("whatsNew");
 
 	useEffect(() => {
-		if (!user || handled.current) return;
+		if (!user || handled.current || hidden) return;
 		handled.current = true;
 		if (user.whatsNewSeen === WHATS_NEW_ID || readLocal() === WHATS_NEW_ID) return;
 
@@ -56,7 +58,7 @@ export const useWhatsNew = () => {
 					error instanceof Error ? error : undefined
 				);
 			});
-	}, [user, dispatch]);
+	}, [user, dispatch, hidden]);
 
 	return { open, close: () => setOpen(false) };
 };

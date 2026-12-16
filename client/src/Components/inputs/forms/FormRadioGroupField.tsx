@@ -13,6 +13,7 @@ export interface FormRadioOption {
 	value: string;
 	label: string;
 	description: string;
+	disabled?: boolean;
 }
 
 interface FormRadioGroupProps<T extends FieldValues> {
@@ -44,6 +45,7 @@ export const FormRadioGroup = <T extends FieldValues>({
 								value={option.value}
 								label={option.label}
 								description={option.description}
+								disabled={option.disabled}
 							/>
 						))}
 					</RadioGroup>
