@@ -1,20 +1,53 @@
 import type { ReactNode } from "react";
-import { Outlet, useParams } from "react-router-dom";
+import { Link as RouterLink, Outlet, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-import { LAYOUT } from "@/Utils/Theme/constants";
+import { HEADER_LINK_WIDTH, LAYOUT } from "@/Utils/Theme/constants";
+import { fontWeights } from "@/Utils/Theme/Palette";
 import { useAddWebsite, useMe, useSites } from "@/saas/beacon/api";
 import { AccountMenu } from "@/saas/beacon/AccountMenu";
 import { AgencyBar } from "@/saas/beacon/AgencyBar";
 import { Nav } from "@/saas/beacon/Nav";
-import { Logo, Page } from "@/saas/beacon/ui";
+import { Page } from "@/saas/beacon/ui";
 import { navFor } from "@/saas/beacon/navItems";
 import { SiteSwitcher } from "@/saas/beacon/SiteSwitcher";
+import mark from "@/saas/beacon/mark.svg";
 import "@/saas/beacon/i18n";
+
+const Logo = () => {
+	const { t } = useTranslation();
+	const theme = useTheme();
+	return (
+		<Stack
+			component={RouterLink}
+			to="/beacon"
+			direction="row"
+			alignItems="center"
+			gap={LAYOUT.XS_PLUS}
+			color={theme.palette.text.primary}
+			sx={{ textDecoration: "none" }}
+		>
+			<Box
+				component="img"
+				src={mark}
+				alt=""
+				width={HEADER_LINK_WIDTH}
+			/>
+			<Typography
+				fontSize={theme.typography.h2.fontSize}
+				fontWeight={fontWeights.semibold}
+				display={{ xs: "none", sm: "block" }}
+			>
+				{t("saas.beacon.brand")}
+			</Typography>
+		</Stack>
+	);
+};
 
 /**
  * Every Beacon page sits in this: the header with the website menu and the pages of the current website (an
