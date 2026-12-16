@@ -412,9 +412,13 @@ i18n.addResourceBundle(
 				button: "Sign in with Beacon",
 				error: {
 					title: "Beacon sign-in didn't work",
-					401: "Beacon couldn't confirm your sign-in. Try again.",
-					403: "Your Beacon account isn't linked to a customer yet. Ask your Beacon admin to add you, then try again.",
-					409: "This email is already used by another account. Ask your Beacon admin for help.",
+					signInFailed: "Beacon couldn't confirm your sign-in. Try again.",
+					noCustomer:
+						"Your Beacon account isn't linked to a customer yet. Ask your Beacon admin to add you, then try again.",
+					otherCustomer:
+						"This Beacon account already belongs to another customer. Sign out and use your account for this one.",
+					emailInUse:
+						"This email is already used by another account. Ask your Beacon admin for help.",
 					other: "Something went wrong on our side. Try again in a moment.",
 				},
 			},

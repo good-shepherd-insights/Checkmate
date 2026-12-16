@@ -31,7 +31,7 @@ export const oidcRoutes: RouteTable<IOidcController> = {
 			path: "/callback",
 			handler: "callback",
 			summary: "Finish sign-in: the provider redirects here, which redirects to the client with a session token",
-			// the handler turns each of these into a redirect to the login page with ?signInError=<status>, so the spec shows only the 302
+			// the handler turns each of these into a redirect to the login page with ?signInError=<error name>, so the spec shows only the 302
 			errors: [
 				oidcErrors.notConfigured,
 				oidcErrors.signInFailed,

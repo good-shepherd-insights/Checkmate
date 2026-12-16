@@ -13,7 +13,8 @@ import { Card } from "@/saas/beacon/ui";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import "@/saas/beacon/i18n";
 
-const KNOWN_ERRORS = ["401", "403", "409"];
+// The server's oidc.errors.ts names with a text of their own; any other failure gets the general one
+const KNOWN_ERRORS = ["signInFailed", "noCustomer", "otherCustomer", "emailInUse"];
 
 // The token carries the user, as the password login's does, so no extra request is needed
 const userOf = (token: string): User => {
@@ -59,7 +60,7 @@ export const ProviderSignIn = () => {
 			if (idToken) sessionStorage.setItem(ID_TOKEN, idToken);
 			navigate("/beacon", { replace: true });
 		} catch {
-			navigate("/login?signInError=401", { replace: true });
+			navigate("/login?signInError=signInFailed", { replace: true });
 		}
 	}, [token, idToken, dispatch, navigate]);
 
@@ -100,6 +101,15 @@ export const ProviderSignIn = () => {
 					>
 						{t("saas.signIn.button")}
 					</Button>
+					{/* the provider would sign the same account in again: this is how to switch accounts */}
+					{logoutUrl && (
+						<Button
+							variant="text"
+							href={logoutUrl}
+						>
+							{t("saas.beacon.nav.signOut")}
+						</Button>
+					)}
 				</Box>
 			</Card>
 		</Box>

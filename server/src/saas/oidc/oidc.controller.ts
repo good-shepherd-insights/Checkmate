@@ -2,6 +2,7 @@ import { RequestHandler } from "express";
 import { Handler } from "@/api/controllers/controllerUtils.js";
 import type { IOidcService } from "@/saas/oidc/oidc.service.js";
 import type { OidcConfig } from "@/saas/config.js";
+import { oidcErrors } from "@/saas/oidc/oidc.errors.js";
 import type { ISettingsService } from "@/domain/app-settings/app-settings.service.js";
 import { AppError } from "@/utils/AppError.js";
 import type { ILogger } from "@/utils/logger/logger.js";
@@ -61,7 +62,9 @@ class OidcController implements IOidcController {
 		} catch (error: unknown) {
 			if (!(error instanceof AppError)) throw error;
 			this.logger.warn({ err: error, status: error.status }, "Sign-in with the provider failed");
-			res.redirect(`${clientHost}/login?signInError=${error.status}`);
+			// the error's name, not its status: two different refusals share 403
+			const name = Object.entries(oidcErrors).find(([, d]) => d === error.definition)?.[0] ?? "other";
+			res.redirect(`${clientHost}/login?signInError=${name}`);
 		}
 	};
 }
