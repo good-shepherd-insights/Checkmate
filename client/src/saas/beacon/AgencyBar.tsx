@@ -5,23 +5,15 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { useSwitchTeam } from "@/saas/beacon/api";
+import { useBackToClients, useMe } from "@/saas/beacon/api";
 
 // An agency working in a client's team: who they are viewing, and the way back
-export const AgencyBar = ({
-	client,
-	agency,
-	home,
-	hostname,
-}: {
-	client: string;
-	agency: string;
-	home: string;
-	hostname?: string;
-}) => {
+export const AgencyBar = ({ hostname }: { hostname?: string }) => {
 	const { t } = useTranslation();
 	const theme = useTheme();
-	const switchTeam = useSwitchTeam();
+	const me = useMe().data;
+	const back = useBackToClients();
+	if (!me?.client || !back) return null;
 	const link = {
 		color: theme.palette.background.paper,
 		fontSize: "inherit",
@@ -44,7 +36,7 @@ export const AgencyBar = ({
 			<Typography fontSize="inherit">
 				<Trans
 					i18nKey="saas.beacon.nav.viewing"
-					values={{ client, agency }}
+					values={{ client: me.client.name ?? "", agency: me.name ?? "" }}
 					components={{ b: <b /> }}
 				/>
 			</Typography>
@@ -69,7 +61,7 @@ export const AgencyBar = ({
 					{t("saas.beacon.nav.monitoring")}
 				</Button>
 				<Button
-					onClick={() => switchTeam(home, "/beacon/clients")}
+					onClick={back}
 					sx={link}
 				>
 					{t("saas.beacon.nav.backToClients")}

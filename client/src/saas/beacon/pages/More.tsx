@@ -5,7 +5,7 @@ import ButtonBase from "@mui/material/ButtonBase";
 import { Icon } from "@/Components/design-elements";
 import { ChevronRight } from "lucide-react";
 import { useSignOut } from "@/saas/beacon/account";
-import { useAddWebsite } from "@/saas/beacon/api";
+import { useAddWebsite, useBackToClients, useMe } from "@/saas/beacon/api";
 import { monitoringNav, navFor } from "@/saas/beacon/navItems";
 import { getMenu } from "@/Components/sidebar/Menu";
 import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
@@ -19,6 +19,8 @@ export const More = ({ monitoring }: { monitoring?: boolean }) => {
 	const { hostname = "" } = useParams();
 	const roles = useSelector((state: RootState) => state.auth.user?.role) ?? [];
 	const hidden = useHiddenSections();
+	const back = useBackToClients();
+	const inClient = Boolean(useMe().data?.client); // there the agency bar on top has the way back
 	const inTabBar = monitoringNav.map((item) => item.to);
 	const signOut = useSignOut();
 	const addWebsite = useAddWebsite();
@@ -51,6 +53,11 @@ export const More = ({ monitoring }: { monitoring?: boolean }) => {
 							(item) => !hidden.has(item.path) && !inTabBar.includes(`/${item.path}`)
 						)
 						.map((item) => row(item.name, undefined, { to: `/${item.path}` }))}
+					{back &&
+						!inClient &&
+						row(t("saas.beacon.nav.backToClients"), undefined, {
+							onClick: () => void back(),
+						})}
 				</Card>
 			) : (
 				<Card title={t("saas.beacon.more.website")}>

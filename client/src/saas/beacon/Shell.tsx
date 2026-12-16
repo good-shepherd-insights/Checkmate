@@ -76,14 +76,7 @@ export const Shell = () => {
 				top={0}
 				zIndex={theme.zIndex.appBar}
 			>
-				{me?.client && (
-					<AgencyBar
-						client={me.client.name ?? ""}
-						agency={me.name ?? ""}
-						home={me.homeTeamId}
-						hostname={hostname}
-					/>
-				)}
+				<AgencyBar hostname={hostname} />
 				<Header>
 					<Logo />
 					{!agencyHome && <SiteSwitcher hostname={hostname} />}

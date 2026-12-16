@@ -11,7 +11,7 @@ import { MonitoringPhone } from "@/saas/beacon/MonitoringPhone";
 
 const RootLayout = () => {
 	const theme = useTheme();
-	const isSmall = useMediaQuery(theme.breakpoints.down("md"));
+	const isSmall = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
 	const { collapsedWidth } = useSidebar();
 	const hosted = useHiddenSections().has("checkmateBrand");
 	if (isSmall && hosted)

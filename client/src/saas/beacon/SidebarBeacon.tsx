@@ -8,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { Icon, Tooltip } from "@/Components/design-elements";
 import useSidebar from "@/Hooks/useSidebar";
 import { LAYOUT, SPACING } from "@/Utils/Theme/constants";
-import { useMe, useSwitchTeam } from "@/saas/beacon/api";
+import { useBackToClients } from "@/saas/beacon/api";
 import mark from "@/saas/beacon/mark.svg";
 import "@/saas/beacon/i18n";
 
@@ -23,14 +23,13 @@ export const BeaconMark = () => (
 	/>
 );
 
-// An agency working in a client's team gets back to its clients, as AgencyBar does on Beacon's pages
+// An agency gets back to its clients, as AgencyBar does on Beacon's pages
 export const BackToClients = () => {
 	const { t } = useTranslation();
 	const theme = useTheme();
 	const { collapsed, itemInset } = useSidebar();
-	const me = useMe().data;
-	const switchTeam = useSwitchTeam();
-	if (!me?.client) return null;
+	const back = useBackToClients();
+	if (!back) return null;
 	const label = t("saas.beacon.nav.backToClients");
 	return (
 		<Tooltip
@@ -38,7 +37,7 @@ export const BackToClients = () => {
 			placement="right"
 		>
 			<ListItemButton
-				onClick={() => switchTeam(me.homeTeamId, "/beacon/clients")}
+				onClick={back}
 				// NavItem's own row, without its docs card; not grown, or it pushes the menu up out of view
 				sx={{
 					flexGrow: 0,

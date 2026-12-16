@@ -23,13 +23,13 @@ export type Site = {
 	monitorId: string | null;
 	pagespeedMonitorId: string | null;
 };
-export type Me = {
+type Me = {
 	homeTeamId: string;
 	name: string | null;
 	agency: boolean;
 	client: { teamId: string; name: string | null } | null;
 };
-export type CrawlerKind = "search" | "ai" | "social" | "tool" | "other";
+type CrawlerKind = "search" | "ai" | "social" | "tool" | "other";
 export type CrawlerRow = {
 	crawler: string;
 	kind: CrawlerKind;
@@ -181,9 +181,21 @@ export const useSwitchTeam = () => {
 	};
 };
 
+// An agency's way back to its clients: out of a client's team when it is in one. Null for anyone else.
+export const useBackToClients = () => {
+	const me = useMe().data;
+	const switchTeam = useSwitchTeam();
+	const navigate = useNavigate();
+	if (!me?.agency) return null;
+	return () =>
+		me.client
+			? switchTeam(me.homeTeamId, "/beacon/clients")
+			: navigate("/beacon/clients");
+};
+
 // Google Search Console, through the hosted server (server/src/saas/beacon/google.ts)
-export type GoogleStatus = { available: boolean; email: string | null };
-export type GoogleSite = {
+type GoogleStatus = { available: boolean; email: string | null };
+type GoogleSite = {
 	property: string;
 	days: number;
 	totals: { clicks: number; impressions: number; ctr: number; position: number | null };
@@ -196,7 +208,7 @@ export type GoogleSite = {
 		pending: boolean;
 	}[];
 };
-export type Inspection = {
+type Inspection = {
 	path: string;
 	verdict: string | null;
 	coverage: string | null;
@@ -252,7 +264,7 @@ export type ClientRow = {
 export const useClients = () => useGet<ClientRow[]>("/saas/agency/clients");
 
 // The changes made to one website, newest first, from the team's audit log (admins only)
-export type AuditLog = {
+type AuditLog = {
 	id: string;
 	action: string;
 	status?: number;

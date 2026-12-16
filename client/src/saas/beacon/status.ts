@@ -14,7 +14,7 @@ export const toneOf = (theme: Theme, tone: Tone) => theme.palette.signal[SIGNAL[
 
 // A monitor's state as a tone; anything but up and down (paused, still waiting) is quiet
 const STATE_TONE: Partial<Record<string, Tone>> = { up: "up", down: "down" };
-export const statusTone = (status: string | null | undefined): Tone =>
+const statusTone = (status: string | null | undefined): Tone =>
 	STATE_TONE[status ?? ""] ?? "quiet";
 
 /**
