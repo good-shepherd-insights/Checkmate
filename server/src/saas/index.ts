@@ -73,6 +73,8 @@ export const saas = {
 		app.post("/api/v1/auth/login", signInGuard.password);
 		app.post("/api/v1/auth/recovery/request", signInGuard.password);
 		app.post("/api/v1/auth/register", signInGuard.register);
+		// upstream invites end at that same register page: people join through the provider (Team, Clients), never a Checkmate invite
+		app.use("/api/v1/invite", signInGuard.register);
 		app.use(
 			"/api/v1/auth/oidc",
 			// every page asks GET /auth/oidc whether hosted mode is on: only the sign-in steps count against the auth limit
