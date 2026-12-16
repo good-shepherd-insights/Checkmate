@@ -6,7 +6,7 @@ import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
-import type { Person, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
+import type { Person, SignIn, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
 import { saasConfig } from "@/saas/config.js";
@@ -43,7 +43,12 @@ const passwordBase64 = z
 	.base64()
 	.transform((encoded) => Buffer.from(encoded, "base64").toString("utf8"))
 	.pipe(z.string().min(1).max(200));
-const signUp = newCustomer.extend({ passwordBase64 });
+const idpText = z.string().min(1).max(200);
+// One way in: with both, the password wins (zod drops the unmatched idpLink)
+const signUp = z.union([
+	newCustomer.extend({ passwordBase64 }),
+	newCustomer.extend({ idpLink: z.object({ idpId: idpText, userId: idpText, userName: idpText }) }),
+]);
 const newMember = person.extend({ admin: z.boolean() });
 const switchBody = z.object({ teamId: z.string().min(1).max(64) });
 
@@ -90,12 +95,12 @@ export const createAgency = (
 	 * A new customer: its Zitadel organization made ready (wording, project grant, first admin), then linked to a team.
 	 * Linked last, and any failure deletes the organization, so a customer is never half-made and a retry starts clean.
 	 */
-	const addCustomer = async (name: string, admin: Person, link: (orgId: string) => Promise<Customer>, password?: string) => {
+	const addCustomer = async (name: string, admin: Person, link: (orgId: string) => Promise<Customer>, signIn?: SignIn) => {
 		// checked first: the admin's step would fail on it after the organization exists
 		if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
 		const orgId = await zitadel.createOrg(name);
 		try {
-			const userId = await zitadel.setUp(orgId, admin, password);
+			const userId = await zitadel.setUp(orgId, admin, signIn);
 			return { customer: await runAsSystem(() => link(orgId)), userId };
 		} catch (error) {
 			await runAsSystem(() => customers.remove(orgId)).catch((err: unknown) =>
@@ -113,8 +118,10 @@ export const createAgency = (
 	// have the login pass the visitor's address before sign-ups get near that
 	if (saasConfig.signupToken)
 		router.post("/signup", authApiLimiter, requireOperatorToken(saasConfig.signupToken), async (req, res) => {
-			const { name, passwordBase64, ...admin } = signUp.parse(req.body);
-			const { userId } = await addCustomer(name, admin, (orgId) => customers.findOrCreate(orgId), passwordBase64);
+			const body = signUp.parse(req.body);
+			const { name, email, firstName, lastName } = body;
+			const signIn = "idpLink" in body ? { idpLink: body.idpLink } : { password: body.passwordBase64 };
+			const { userId } = await addCustomer(name, { email, firstName, lastName }, (orgId) => customers.findOrCreate(orgId), signIn);
 			send(res, { userId }, "Account created");
 		});
 
