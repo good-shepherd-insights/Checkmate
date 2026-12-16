@@ -32,5 +32,6 @@ server/src/api/middleware/handleErrors.ts
 client/src/Hooks/UseApi.ts
 server/test/unit/saas/oidcService.test.ts
 server/test/unit/saas/siteOwnership.test.ts
+server/test/unit/saas/requestScope.test.ts
 .github/saas-upstream-allowlist.txt
 .github/workflows/check-saas-footprint.yml
