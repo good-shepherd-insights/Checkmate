@@ -335,7 +335,8 @@ i18n.addResourceBundle(
 					exportNote_other: "{{count}} rendered pages as a CSV file",
 					download: "Download CSV",
 					remove: "Remove this website",
-					removeNote: "Beacon stops serving it and its monitors are deleted",
+					removeNote:
+						"Its monitors are deleted and it leaves this dashboard. Beacon keeps serving it.",
 					removeButton: "Remove",
 					lastCheck: "Last check",
 					as: { person: "As a person", crawler: "As a crawler" },
@@ -378,7 +379,7 @@ i18n.addResourceBundle(
 				},
 				remove: {
 					title: "Remove {{hostname}}?",
-					lead: "Beacon stops serving its pages to crawlers, and its uptime and PageSpeed monitors are deleted. The client's account and other websites stay.",
+					lead: "Its uptime and PageSpeed monitors are deleted and it leaves this dashboard. Beacon keeps serving it until you ask us to stop. The client's account and other websites stay.",
 					confirm: "Type the domain to confirm",
 					button: "Remove website",
 					cancel: "Cancel",
