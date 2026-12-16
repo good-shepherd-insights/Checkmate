@@ -3,6 +3,7 @@
 server/src/index.ts
 server/src/app.ts
 server/src/domain/incidents/incident.service.ts
+server/src/domain/monitors/monitor.service.ts
 server/src/config/routes.ts
 server/src/config/services.worker.ts
 server/src/config/services.shared.ts

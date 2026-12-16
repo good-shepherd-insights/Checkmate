@@ -224,7 +224,7 @@ export class MonitorService implements IMonitorService {
 			throw new AppError(internalError, { message: "Failed to create monitor", service: SERVICE_NAME });
 		}
 
-		this.scheduler.addJob(monitor.id, monitor);
+		await this.scheduler.addJob(monitor.id, monitor);
 		return monitor;
 	};
 
