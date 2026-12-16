@@ -19,4 +19,5 @@ export const saasErrors = {
 	googleLost: { status: 409, description: "Google stopped sharing data; connect again" },
 	googleNoProperty: { status: 404, description: "This Google account has no Search Console property for the website" },
 	upstreamFailed: { status: 502, description: "A service Beacon relies on did not answer" },
+	retentionConfirm: { status: 409, description: "Shorter retention deletes older history for every customer. Send it again with ?confirm=retention" },
 } satisfies Record<string, ErrorDefinition>;

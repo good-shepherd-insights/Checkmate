@@ -27,6 +27,8 @@ import { createSignInGuard } from "@/saas/signInGuard.js";
 import { afterAuthAsTeam, requestAsSystem, wrapAuthLookup } from "@/saas/requestScope.js";
 import { runAsSystem } from "@/saas/tenantContext.js";
 import { assertSaasPluginsApplied } from "@/saas/tenantScope.plugin.js";
+import { saasErrors } from "@/saas/saas.errors.js";
+import { AppError } from "@/utils/AppError.js";
 
 // What the settings screens a customer or agency reaches read: retention, whether a PageSpeed key is set, the URL toggle, the save version
 const CUSTOMER_SETTINGS = ["checkTTL", "rollupTTL", "pagespeedKeySet", "showURL", "updatedAt"];
@@ -93,6 +95,13 @@ export const saas = {
 						: { ...body, data: { ...body.data, settings: Object.fromEntries(CUSTOMER_SETTINGS.map((key) => [key, body.data?.settings?.[key]])) } }
 				);
 			next();
+		});
+		// Shorter retention deletes every customer's older history at once, so the operator has to ask for it by name
+		app.patch("/api/v1/settings", auth.jwt, async (req, _res, next) => {
+			const now = await settingsService.getDBSettings();
+			const body = (req.body ?? {}) as Record<string, unknown>;
+			const shorter = (["checkTTL", "rollupTTL"] as const).some((key) => typeof body[key] === "number" && body[key] < now[key]);
+			next(shorter && req.query.confirm !== "retention" ? new AppError(saasErrors.retentionConfirm, { service: "settings" }) : undefined);
 		});
 		// upstream invites end at that same register page: people join through the provider (Team, Clients), never a Checkmate invite
 		app.use("/api/v1/invite", signInGuard.register);
