@@ -144,6 +144,12 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 			})
 		);
 
+	// Ends our access to a Google account; a failed revoke never stops the change the person asked for
+	const revoke = (row: { refreshToken: string }) =>
+		oauth()
+			.then((config) => client.tokenRevocation(config, crypto.decrypt(row.refreshToken)))
+			.catch(() => null);
+
 	const router = Router();
 	const teamOf = (req: Parameters<RequestHandler>[0]) => String(req.user?.teamId);
 
@@ -183,10 +189,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	router.delete("/", requireAdmin, async (req, res) => {
 		const row = await GoogleModel.findOneAndDelete({});
 		forget(teamOf(req));
-		if (row)
-			await oauth()
-				.then((config) => client.tokenRevocation(config, crypto.decrypt(row.refreshToken)))
-				.catch(() => null);
+		if (row) await revoke(row);
 		send(res, null, "Google disconnected");
 	});
 
@@ -263,7 +266,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 		const refreshToken = tokens?.refresh_token;
 		if (!refreshToken) return back(parsed.hostname, "failed");
 		const email = tokens.claims()?.email;
-		await runAsTeam(
+		const before = await runAsTeam(
 			parsed.teamId,
 			() =>
 				GoogleModel.findOneAndUpdate(
@@ -273,9 +276,12 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 						$setOnInsert: { teamId: parsed.teamId },
 					},
 					{ upsert: true }
-				),
+				).lean(),
 			parsed.userId
 		);
+		// another Google account replaced: its grant goes too, as on disconnect. Never the same account's: Google revokes the whole
+		// grant (developers.google.com/identity/protocols/oauth2/web-server, revoking a token), so the new token would go with it
+		if (before?.email && typeof email === "string" && email && before.email !== email) await revoke(before);
 		forget(parsed.teamId);
 		back(parsed.hostname, "connected");
 	};
