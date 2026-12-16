@@ -9,7 +9,7 @@ import { createAgency } from "@/saas/beacon/agency.js";
 import { createBeaconClient, createCrawlerReports } from "@/saas/beacon/beacon.client.js";
 import { createGoogle } from "@/saas/beacon/google.js";
 import { createSetup } from "@/saas/beacon/setup.js";
-import { SiteModel } from "@/saas/beacon/site.model.js";
+import { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { createSitesRouter } from "@/saas/beacon/sites.js";
 import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
@@ -49,10 +49,11 @@ export const mountBeacon = (
 	operator: Router | null // the operator API's router, its token already checked
 ) => {
 	const beacon = createBeaconClient(config.beacon);
+	const sites = new SitesRepository();
 	const zitadel = createZitadelClient(config.zitadel, services.logger);
-	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon/websites`);
+	const setup = createSetup(config, beacon, sites, services, () => `${services.settingsService.getSettings().clientHost}/beacon/websites`);
 	const crawlers = createCrawlerReports(beacon);
-	const agency = createAgency(customers, zitadel, crawlers, services);
+	const agency = createAgency(customers, sites, zitadel, crawlers, services);
 
 	// connect's events: no sign-in but connect's signature; only the session id is used, the rest is read back from connect
 	app.post("/api/v1/saas/connect/webhook", async (req, res) => {
@@ -63,10 +64,10 @@ export const mountBeacon = (
 		res.status(done ? 200 : 409).json({ success: done, msg: done ? "OK" : "Already in progress" });
 	});
 
-	const google = createGoogle(config.google, services);
+	const google = createGoogle(config.google, sites, services);
 	app.get("/api/v1/saas/google/callback", google.callback);
 	app.use("/api/v1/saas/google", auth.jwt, google.router);
-	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, crawlers, setup, agency, services));
+	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, crawlers, setup, agency, sites, services));
 	app.use("/api/v1/saas", Router().use(["/me", "/agency", "/team"], auth.jwt), agency.router);
 
 	if (!operator) return;
@@ -75,7 +76,7 @@ export const mountBeacon = (
 		const { externalId, hostname, monitorId, pagespeedMonitorId, userId } = linkSiteBody.parse(req.body);
 		await beacon.get(hostname); // must exist on Beacon; every check runs before any write
 		const known = await runAsSystem(() => customers.find(externalId));
-		const linked = await runAsSystem(() => SiteModel.findOne({ hostname }, { teamId: 1 }).lean());
+		const linked = await runAsSystem(() => sites.ownerOf(hostname));
 		if (linked && String(linked.teamId) !== known?.teamId)
 			throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });
 		if (userId && !(known && (await runAsSystem(() => services.usersRepository.findIdInTeam(userId, known.teamId)))))
@@ -85,17 +86,7 @@ export const mountBeacon = (
 			if (id && !(known && (await runAsTeam(known.teamId, () => MonitorModel.exists({ _id: id })))))
 				throw new AppError(monitorErrors.notFound, { message: `No monitor ${id} in the customer's team`, service: "beaconOperator" });
 		const customer = known ?? (await runAsSystem(() => customers.findOrCreate(externalId)));
-		const site = await runAsSystem(() =>
-			SiteModel.findOneAndUpdate(
-				{ hostname },
-				{
-					// with userId, provision turns on what is missing and is what marks a new site live; a live site is never taken down
-					$setOnInsert: { teamId: customer.teamId, hostname, ...(userId && { state: "connecting" }) },
-					$set: { ...(!userId && { state: "live" }), ...(monitorId && { monitorId }), ...(pagespeedMonitorId && { pagespeedMonitorId }) },
-				},
-				{ upsert: true, new: true }
-			)
-		);
+		const site = await runAsSystem(() => sites.link(hostname, customer.teamId, { userId, monitorId, pagespeedMonitorId }));
 		if (site && userId) await runAsTeam(customer.teamId, () => setup.provision(site, customer.teamId, userId), userId);
 		res.json({ success: true, msg: "Website linked", data: { id: String(site?._id), teamId: customer.teamId } });
 	});
@@ -103,7 +94,7 @@ export const mountBeacon = (
 	operator.patch("/sites/:hostname/badge", async (req, res) => {
 		const hostname = String(req.params.hostname);
 		const badge = badgeBody.parse(req.body);
-		if (!(await runAsSystem(() => SiteModel.exists({ hostname })))) throw new AppError(saasErrors.siteNotFound, { service: "beaconOperator" });
+		if (!(await runAsSystem(() => sites.exists(hostname)))) throw new AppError(saasErrors.siteNotFound, { service: "beaconOperator" });
 		res.json({ success: true, msg: "Badge saved", data: await beacon.update(hostname, badge) });
 	});
 	operator.put("/customers/:externalId/agency", async (req, res) => {

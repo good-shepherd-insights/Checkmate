@@ -1,0 +1,61 @@
+import { SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
+import { saasErrors } from "@/saas/saas.errors.js";
+import { AppError } from "@/utils/AppError.js";
+
+// saas_sites: which team owns which website. Under the tenant guard, so a caller sees its own team's rows unless it runs as system.
+export class SitesRepository {
+	/**
+	 * A live website of the current team, by hostname. The tenant guard scopes the lookup, so another team's site
+	 * answers the same 404 as one that doesn't exist: every Beacon or Google call on a hostname goes through this first.
+	 */
+	ownedHostname = async (hostname: string): Promise<string> => {
+		const site = await SiteModel.findOne({ hostname, state: "live" }, { hostname: 1 }).lean();
+		if (!site?.hostname) throw new AppError(saasErrors.siteNotFound, { service: "beaconSites" });
+		return site.hostname;
+	};
+
+	list = () => SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1, pagespeedMonitorId: 1 }).sort({ createdAt: 1 }).lean();
+
+	liveOfTeams = (teamIds: string[]) => SiteModel.find({ teamId: { $in: teamIds }, state: "live" }, { teamId: 1, hostname: 1, monitorId: 1 }).lean();
+
+	find = (hostname: string) => SiteModel.findOne({ hostname });
+
+	ownerOf = (hostname: string) => SiteModel.findOne({ hostname }, { teamId: 1 }).lean();
+
+	exists = async (hostname: string): Promise<boolean> => (await SiteModel.exists({ hostname })) !== null;
+
+	// The operator's link: with userId, provision turns on what is missing and is what marks a new site live; a live site is never taken down
+	link = (hostname: string, teamId: string, ids: { userId?: string; monitorId?: string; pagespeedMonitorId?: string }) =>
+		SiteModel.findOneAndUpdate(
+			{ hostname },
+			{
+				$setOnInsert: { teamId, hostname, ...(ids.userId && { state: "connecting" }) },
+				$set: {
+					...(!ids.userId && { state: "live" }),
+					...(ids.monitorId && { monitorId: ids.monitorId }),
+					...(ids.pagespeedMonitorId && { pagespeedMonitorId: ids.pagespeedMonitorId }),
+				},
+			},
+			{ upsert: true, new: true }
+		);
+
+	// unique hostname: one owner per website, so another team's hostname fails with a duplicate key (11000)
+	claim = (hostname: string, teamId: string, userId: string) =>
+		SiteModel.findOneAndUpdate({ hostname }, { $setOnInsert: { teamId, userId, hostname, state: "connecting" } }, { upsert: true, new: true });
+
+	set = async (site: SiteDocument, fields: { monitorId?: string; pagespeedMonitorId?: string }): Promise<void> => {
+		await SiteModel.updateOne({ _id: site._id }, { $set: fields });
+	};
+
+	markLive = async (site: SiteDocument): Promise<void> => {
+		await SiteModel.updateOne({ _id: site._id }, { $set: { state: "live" }, $unset: { failure: 1 } });
+	};
+
+	markFailed = async (site: SiteDocument, failure: string): Promise<void> => {
+		await SiteModel.updateOne({ _id: site._id, state: { $ne: "live" } }, { $set: { state: "failed", failure } });
+	};
+
+	remove = async (hostname: string): Promise<void> => {
+		await SiteModel.deleteOne({ hostname });
+	};
+}

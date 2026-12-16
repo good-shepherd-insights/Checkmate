@@ -2,7 +2,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient, CrawlerReports } from "@/saas/beacon/beacon.client.js";
-import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
+import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { alertName, type Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
@@ -36,16 +36,22 @@ const settingsBody = z
  * (saas_sites runs under the tenant guard), so every Beacon read and write below is on one of the caller's own sites.
  * Another team's site answers the same 404 as a site that doesn't exist.
  */
-export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports, setup: Setup, agency: Agency, services: ApiServices) => {
+export const createSitesRouter = (
+	beacon: BeaconClient,
+	crawlers: CrawlerReports,
+	setup: Setup,
+	agency: Agency,
+	sites: SitesRepository,
+	services: ApiServices
+) => {
 	const router = Router();
 
-	const owned = (req: Request) => ownedHostname(hostParam.parse(req.params).hostname);
+	const owned = (req: Request) => sites.ownedHostname(hostParam.parse(req.params).hostname);
 
 	router.get("/", async (_req, res) => {
-		const sites = await SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1, pagespeedMonitorId: 1 }).sort({ createdAt: 1 }).lean();
 		send(
 			res,
-			sites.map((s) => ({
+			(await sites.list()).map((s) => ({
 				id: String(s._id),
 				hostname: s.hostname,
 				state: s.state,
@@ -85,7 +91,7 @@ export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports
 	router.delete("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
 		const hostname = await owned(req);
 		const teamId = String(req.user?.teamId);
-		const site = await SiteModel.findOne({ hostname });
+		const site = await sites.find(hostname);
 		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
 			if (!monitorId) continue;
 			// setup may adopt the team's own older monitor for this site: only monitors made with or after the site go, older ones are just unlinked
@@ -96,7 +102,7 @@ export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports
 		}
 		// deleteMonitor leaves notifications: remove the site's down alert by its name (found on a retry too), not ones the team added
 		await NotificationModel.deleteOne({ teamId, notificationName: alertName(hostname) });
-		await SiteModel.deleteOne({ hostname });
+		await sites.remove(hostname);
 		send(res, { hostname }, "Website removed");
 	});
 

@@ -5,7 +5,7 @@ import { Schema, model, type Types } from "mongoose";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
-import { ownedHostname } from "@/saas/beacon/site.model.js";
+import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
 import { callJson, inBatches, remember, requireAdmin, send, type Remembered } from "@/saas/beacon/http.js";
@@ -53,7 +53,11 @@ type Inspection = { path: string; verdict: string | null; coverage: string | nul
  * Google Search Console, read only, for a team's websites. The customer connects their own Google account once
  * (OAuth, offline access); the refresh token is kept encrypted and nothing is ever written to their account.
  */
-export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiServices, "encryptionService" | "settingsService">) => {
+export const createGoogle = (
+	config: SaasConfig["google"],
+	sites: SitesRepository,
+	services: Pick<ApiServices, "encryptionService" | "settingsService">
+) => {
 	const crypto = services.encryptionService;
 	const required = () => {
 		if (!config || !crypto.isConfigured())
@@ -161,7 +165,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 
 	// Where to send the browser to connect Google; it comes back to the callback, then to the site's Google page
 	router.get("/start", requireAdmin, async (req, res) => {
-		const hostname = await ownedHostname(startQuery.parse(req.query).hostname);
+		const hostname = await sites.ownedHostname(startQuery.parse(req.query).hostname);
 		const { redirectUri } = required();
 		// The nonce ties the state to this browser, so a consent link sent to someone else cannot connect their Google to this team
 		const nonce = randomBytes(32).toString("base64url");
@@ -196,7 +200,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	// Search, sitemaps and (separately, as it is slow) page indexing for one of the team's websites
 	router.get("/sites/:hostname", async (req, res) => {
 		const teamId = teamOf(req);
-		const hostname = await ownedHostname(String(req.params.hostname));
+		const hostname = await sites.ownedHostname(String(req.params.hostname));
 		const summary = await remember(summaries, `${teamId}:${hostname}`, SUMMARY_TTL_MS, async () => {
 			const property = await propertyOf(teamId, hostname);
 			const range = { startDate: day(SEARCH_DAYS), endDate: day(0), dataState: "all" };
@@ -235,7 +239,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 
 	router.post("/sites/:hostname/pages", async (req, res) => {
 		const teamId = teamOf(req);
-		const hostname = await ownedHostname(String(req.params.hostname));
+		const hostname = await sites.ownedHostname(String(req.params.hostname));
 		const { paths } = z.object({ paths: z.array(z.string().startsWith("/").max(2048)).max(500) }).parse(req.body);
 		send(res, await inspect(teamId, await propertyOf(teamId, hostname), hostname, paths));
 	});

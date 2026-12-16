@@ -2,7 +2,8 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { answeredStatus, callJson } from "@/saas/beacon/http.js";
-import { ConnectSessionModel, SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
+import { ConnectSessionModel, type SiteDocument } from "@/saas/beacon/site.model.js";
+import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
@@ -27,6 +28,7 @@ type DnsRecord = { type: string; content: string };
 export const createSetup = (
 	config: Pick<SaasConfig, "connect" | "cloudflareDnsToken">,
 	beacon: BeaconClient,
+	sites: SitesRepository,
 	services: Pick<ApiServices, "monitorService" | "notificationsRepository" | "usersRepository" | "logger">,
 	returnUrl: () => string
 ) => {
@@ -118,13 +120,13 @@ export const createSetup = (
 		if (!site.monitorId) {
 			const monitorId = await turnOnMonitor(teamId, userId, site.hostname);
 			// kept now, so a later step failing and a retry never makes a second monitor and alert
-			await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
+			await sites.set(site, { monitorId });
 		}
 		if (!site.pagespeedMonitorId) {
 			const pagespeedMonitorId = await turnOnPageSpeed(teamId, userId, site.hostname);
-			await SiteModel.updateOne({ _id: site._id }, { $set: { pagespeedMonitorId } });
+			await sites.set(site, { pagespeedMonitorId });
 		}
-		await SiteModel.updateOne({ _id: site._id }, { $set: { state: "live" }, $unset: { failure: 1 } });
+		await sites.markLive(site);
 	};
 
 	// shortcut: per-process lock, one API process; claim the ConnectSession in Mongo (findOneAndUpdate) before running more
@@ -165,11 +167,7 @@ export const createSetup = (
 					teamId,
 					async () => {
 						// unique hostname: one owner per website; another team's domain can't change on a retry, so connect is told it's done
-						const site = await SiteModel.findOneAndUpdate(
-							{ hostname },
-							{ $setOnInsert: { teamId, userId, hostname, state: "connecting" } },
-							{ upsert: true, new: true }
-						).catch((error: unknown) => {
+						const site = await sites.claim(hostname, teamId, userId).catch((error: unknown) => {
 							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed: saving its row (another team may own the hostname)");
 							if ((error as { code?: number }).code === 11000) return null;
 							throw error;
@@ -180,7 +178,7 @@ export const createSetup = (
 							await provision(site, teamId, userId);
 						} catch (error) {
 							const failure = error instanceof Error ? error.message : String(error);
-							await SiteModel.updateOne({ _id: site._id, state: { $ne: "live" } }, { $set: { state: "failed", failure } });
+							await sites.markFailed(site, failure);
 							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
 							throw error; // non-2xx: connect sends domain.live again later
 						}

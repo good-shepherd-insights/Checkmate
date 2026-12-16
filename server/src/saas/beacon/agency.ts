@@ -5,7 +5,8 @@ import rateLimit from "express-rate-limit";
 import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { ApiServices } from "@/config/services.api.js";
 import type { CrawlerReports } from "@/saas/beacon/beacon.client.js";
-import { ConnectSessionModel, SiteModel } from "@/saas/beacon/site.model.js";
+import { ConnectSessionModel } from "@/saas/beacon/site.model.js";
+import type { SitesRepository } from "@/saas/beacon/site.repository.js";
 import type { Person, SignIn, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
@@ -58,6 +59,7 @@ const visits = (report: Crawlers) => report.daily.reduce((sum, day) => sum + Obj
 
 export const createAgency = (
 	customers: CustomersRepository,
+	sites: SitesRepository,
 	zitadel: ZitadelClient,
 	crawlerReports: CrawlerReports,
 	services: Pick<ApiServices, "monitorService" | "settingsService" | "logger">
@@ -76,10 +78,8 @@ export const createAgency = (
 	// The client rows: each client's websites, each with its monitor's state and 30 days of uptime (read live) and crawler visits
 	const clientRows = async (clients: Customer[]) => {
 		const teamIds = clients.map((client) => client.teamId);
-		const sites = await runAsSystem(() =>
-			SiteModel.find({ teamId: { $in: teamIds }, state: "live" }, { teamId: 1, hostname: 1, monitorId: 1 }).lean()
-		);
-		const websites = await inBatches(sites, CLIENT_CONCURRENCY, async (site) => {
+		const live = await runAsSystem(() => sites.liveOfTeams(teamIds));
+		const websites = await inBatches(live, CLIENT_CONCURRENCY, async (site) => {
 			const teamId = String(site.teamId);
 			const [uptime, crawlers] = await Promise.all([
 				site.monitorId
