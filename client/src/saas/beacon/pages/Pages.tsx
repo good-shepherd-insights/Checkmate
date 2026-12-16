@@ -65,7 +65,9 @@ export const Pages = () => {
 							<Button
 								variant="outlined"
 								disabled={cache.busy || !chosen.length || chosen.length > MAX_PATHS}
-								onClick={() => void cache.refresh(chosen).then(() => setChosen([]))}
+								onClick={() =>
+									void cache.refresh(chosen).then((res) => res && setChosen([]))
+								}
 							>
 								{t("saas.beacon.pages.refreshChosen", { count: chosen.length })}
 							</Button>

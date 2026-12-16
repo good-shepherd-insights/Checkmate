@@ -15,9 +15,10 @@ export const useCacheActions = (hostname: string, onDone?: () => void) => {
 	const base = siteApi(hostname);
 	const act = async (path: string, body: object = {}) => {
 		setBusy(true);
-		await post(path, body);
+		const res = await post(path, body);
 		setBusy(false);
 		onDone?.();
+		return res; // null: it failed, and usePost already said so
 	};
 	const refresh = (paths?: string[]) => act(`${base}/recache`, paths ? { paths } : {});
 	const buttons = (
