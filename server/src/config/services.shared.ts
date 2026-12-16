@@ -209,7 +209,7 @@ export const buildShared = async ({
 	const twilioProvider = new TwilioProvider(logger);
 	const ntfyProvider = new NtfyProvider(logger);
 
-	const notificationProviders: NotificationProviderRegistry = {
+	const notificationProviders: NotificationProviderRegistry = saas.guardNotifiers({
 		webhook: webhookProvider,
 		rocket_chat: rocketChatProvider,
 		mattermost: mattermostProvider,
@@ -224,7 +224,7 @@ export const buildShared = async ({
 		signalgrid: signalgridProvider,
 		twilio: twilioProvider,
 		ntfy: ntfyProvider,
-	};
+	});
 
 	const notificationsService = new NotificationsService({
 		notificationsRepository,

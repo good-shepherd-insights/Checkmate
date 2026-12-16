@@ -101,19 +101,21 @@ export const buildWorker = async (shared: SharedServices, envSettings: EnvConfig
 	const dnsProvider = new DNSProvider(() => new Resolver());
 	const heartbeatProvider = new HeartbeatProvider();
 
-	const providerRegistry = new ProviderRegistry([
-		pingProvider,
-		httpProvider,
-		pageSpeedProvider,
-		hardwareProvider,
-		dockerProvider,
-		portProvider,
-		gameProvider,
-		grpcProvider,
-		webSocketProvider,
-		dnsProvider,
-		heartbeatProvider,
-	]);
+	const providerRegistry = saas.guardProbes(
+		new ProviderRegistry([
+			pingProvider,
+			httpProvider,
+			pageSpeedProvider,
+			hardwareProvider,
+			dockerProvider,
+			portProvider,
+			gameProvider,
+			grpcProvider,
+			webSocketProvider,
+			dnsProvider,
+			heartbeatProvider,
+		])
+	);
 
 	const proxyResolver = new ProxyResolver(proxiesRepository, settingsService, logger);
 	const bufferService = new BufferService(logger, geoChecksService, dockerLogsService, settingsService, (checks): Promise<void> =>

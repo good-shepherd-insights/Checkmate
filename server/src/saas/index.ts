@@ -6,6 +6,8 @@ import { Router, type Application, type RequestHandler } from "express";
 import { createVerifyMcpApiKey } from "@/api/middleware/verifyMcpApiKey.js";
 import type { JobHandlers } from "@/worker/worker.interface.js";
 import { scopeJobHandlers } from "@/saas/jobs.js";
+import { guardNotifiers, guardProbes } from "@/saas/privateNetworkGuard.js";
+import type { IProviderRegistry } from "@/service/networkProviders/providerRegistry.js";
 import { createBrandShell } from "@/saas/brandShell.js";
 import { authApiLimiter } from "@/api/middleware/rateLimiter.js";
 import { buildRouter, type AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
@@ -39,6 +41,10 @@ export const saas = {
 
 	// config/services.worker.ts: each job runs as its monitor's team, or as system
 	scopeJobHandlers: (handlers: JobHandlers): JobHandlers => (saasConfig.enabled ? scopeJobHandlers(handlers) : handlers),
+
+	// config/services.worker.ts and services.shared.ts: customers' checks and alerts reach only public addresses
+	guardProbes: (registry: IProviderRegistry): IProviderRegistry => (saasConfig.enabled ? guardProbes(registry) : registry),
+	guardNotifiers: <T extends Record<string, object>>(providers: T): T => (saasConfig.enabled ? guardNotifiers(providers) : providers),
 
 	// app.ts, before express.static: the HTML shell, link previews included, says Beacon
 	brandShell: (frontendPath: string, services: ApiServices): RequestHandler =>
