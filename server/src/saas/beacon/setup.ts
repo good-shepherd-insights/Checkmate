@@ -131,6 +131,16 @@ export const createSetup = (
 	// shortcut: per-process lock, one API process; claim the ConnectSession in Mongo (findOneAndUpdate) before running more
 	const running = new Set<string>();
 
+	// Whether Beacon already serves a hostname: its 404 means no; any other failure stops the run, as beacon.add would
+	const onBeacon = (hostname: string) =>
+		beacon.get(hostname).then(
+			() => true,
+			(error: unknown) => {
+				if (answeredStatus(error) === 404) return false;
+				throw error;
+			}
+		);
+
 	return {
 		provision,
 		// Starts adding a website: the browser goes to the returned connect page
@@ -162,6 +172,12 @@ export const createSetup = (
 				const hostname = session.domain;
 				const teamId = String(opened.teamId);
 				const userId = String(opened.userId);
+				// a site Beacon already serves that no team has linked is another Beacon account's: told taken, never overwritten
+				if (!(await runAsSystem(() => sites.exists(hostname))) && (await onBeacon(hostname))) {
+					services.logger.warn({ hostname, teamId }, "Adding a website refused: Beacon already serves it, unlinked");
+					await runAsSystem(() => sessions.markTaken(sessionId, hostname));
+					return true;
+				}
 				const linked = await runAsTeam(
 					teamId,
 					async () => {
