@@ -8,6 +8,7 @@ import {
 	useParams,
 } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { useMediaQuery, useTheme } from "@mui/material";
 import type { RootState } from "@/Types/state";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
@@ -18,6 +19,8 @@ import { Clients } from "@/saas/beacon/pages/Clients";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
 import { More } from "@/saas/beacon/pages/More";
+import { MonitoringPhone } from "@/saas/beacon/MonitoringPhone";
+import { MONITORING_MORE } from "@/saas/beacon/navItems";
 import { Overview } from "@/saas/beacon/pages/Overview";
 import { PageSpeed } from "@/saas/beacon/pages/PageSpeed";
 import { Pages } from "@/saas/beacon/pages/Pages";
@@ -109,6 +112,8 @@ const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
 export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const hosted = useHosted();
 	const { pathname } = useLocation();
+	// noSsr: measured on the first render, or a phone would be sent away before the query answers
+	const phone = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
 	const signedIn = useSelector((state: RootState) => Boolean(state.auth.authToken));
 	const superadmin = useSelector(
 		(state: RootState) => state.auth.user?.role?.includes("superadmin") ?? false
@@ -121,6 +126,19 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	if (!hosted) return children;
 	if (signIn) return <ProviderSignIn />;
 	if (open) return children;
+	if (pathname === MONITORING_MORE)
+		return !phone ? (
+			<Navigate
+				to="/dashboard"
+				replace
+			/>
+		) : (
+			<ProtectedRoute>
+				<MonitoringPhone>
+					<More monitoring />
+				</MonitoringPhone>
+			</ProtectedRoute>
+		);
 	if (pathname === "/beacon" || pathname.startsWith("/beacon/"))
 		return (
 			<ProtectedRoute>

@@ -40,6 +40,7 @@ import { useStatusPageTheme } from "@/Pages/StatusPage/Status/themes/StatusPageT
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 type StatusPageMonitor = Monitor;
 
@@ -112,6 +113,7 @@ export const BaseStatusPage = ({
 }: Props) => {
 	const theme = useTheme();
 	const { t } = useTranslation();
+	const hidden = useHiddenSections();
 	const { tokens, mode } = useStatusPageTheme();
 	const styles = useMemo(
 		() => config.createStyles(tokens, mode === "dark"),
@@ -336,19 +338,21 @@ export const BaseStatusPage = ({
 				})}
 			</Stack>
 
-			<Box
-				component="footer"
-				sx={styles.footer}
-			>
-				{t("pages.statusPages.footer.poweredBy")}{" "}
-				<a
-					href="https://checkmate.so"
-					target="_blank"
-					rel="noopener noreferrer"
+			{!hidden.has("poweredBy") && (
+				<Box
+					component="footer"
+					sx={styles.footer}
 				>
-					Checkmate
-				</a>
-			</Box>
+					{t("pages.statusPages.footer.poweredBy")}{" "}
+					<a
+						href="https://checkmate.so"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Checkmate
+					</a>
+				</Box>
+			)}
 			<IncidentModal
 				url={statusPage.url}
 				monitorId={selectedMonitorId}

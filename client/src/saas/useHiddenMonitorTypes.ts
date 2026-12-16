@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { useGet } from "@/Hooks/UseApi";
 import { adminDashboardCardKeys } from "@/Types/Dashboard";
+import { useHosted } from "@/saas/beacon/api";
 
 interface Features {
 	paidMonitorTypes: string[];
@@ -14,12 +15,12 @@ const useFeatures = () => {
 	const signedIn = useSelector((state: RootState) => Boolean(state.auth.authToken));
 	return useGet<Features>(signedIn ? "/saas/features" : null, undefined, {
 		shouldRetryOnError: false,
-	});
+	}).data;
 };
 
 // Paid monitor types the signed-in team has not switched on
 export const useHiddenMonitorTypes = (): Set<string> => {
-	const { data } = useFeatures();
+	const data = useFeatures();
 	return useMemo(() => {
 		const enabled = data?.enabledFeatures;
 		return new Set(
@@ -31,9 +32,15 @@ export const useHiddenMonitorTypes = (): Set<string> => {
 };
 
 // Checkmate's own pieces Beacon replaces in hosted mode: its logo and name, the GitHub promo, the "What's new" popup
-// and the 404 drawing. The installation's update badge, logs, queue, diagnostics and installation-wide settings
+// the 404 drawing and the public status page's "Powered by Checkmate". The installation's update badge, logs, queue, diagnostics and installation-wide settings
 // tabs are the operator's only (the server refuses customers' settings writes: server/src/saas/requestScope.ts).
-const HOSTED_HIDDEN = ["checkmateBrand", "starPrompt", "whatsNew", "notFoundDrawing"];
+const HOSTED_HIDDEN = [
+	"checkmateBrand",
+	"starPrompt",
+	"whatsNew",
+	"notFoundDrawing",
+	"poweredBy",
+];
 const OPERATOR_ONLY = [
 	"logs",
 	"appVersion",
@@ -45,23 +52,22 @@ const OPERATOR_ONLY = [
 	"connect",
 ];
 
-// Upstream pieces to hide; empty when hosted mode is off (the features route does not exist)
+// Upstream pieces to hide; empty when hosted mode is off. Known signed out too (public status pages, the 404), and
+// before any upstream page renders: SaasRoutes waits for it.
 export const useHiddenSections = (): Set<string> => {
-	const { data, isLoading } = useFeatures();
+	const hosted = useHosted();
 	const superadmin = useSelector(
 		(state: RootState) => state.auth.user?.role?.includes("superadmin") ?? false
 	);
 	return useMemo(
 		() =>
 			new Set(
-				isLoading
-					? ["whatsNew"] // held back until hosted mode is known, or it opens before it can be hidden
-					: !data
-						? []
-						: superadmin
-							? HOSTED_HIDDEN
-							: [...HOSTED_HIDDEN, ...OPERATOR_ONLY, ...adminDashboardCardKeys]
+				!hosted
+					? []
+					: superadmin
+						? HOSTED_HIDDEN
+						: [...HOSTED_HIDDEN, ...OPERATOR_ONLY, ...adminDashboardCardKeys]
 			),
-		[data, isLoading, superadmin]
+		[hosted, superadmin]
 	);
 };

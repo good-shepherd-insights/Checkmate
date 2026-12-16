@@ -5,6 +5,10 @@ import {
 	Ellipsis,
 	FileText,
 	Gauge,
+	Globe,
+	LayoutDashboard,
+	AlertTriangle,
+	Wifi,
 	Search,
 	House,
 	Settings,
@@ -44,3 +48,13 @@ export const navFor = (hostname: string | undefined, agencyHome: boolean): NavIt
 		},
 	];
 };
+
+// The phone's tab bar on Checkmate's monitoring screens; More lists the rest of Checkmate's own menu
+export const MONITORING_MORE = "/monitoring/more";
+export const monitoringNav: NavItem[] = [
+	{ to: "/dashboard", label: "dashboard", icon: LayoutDashboard },
+	{ to: "/uptime", label: "uptime", icon: Globe },
+	{ to: "/incidents", label: "incidents", icon: AlertTriangle },
+	{ to: "/status", label: "status", icon: Wifi },
+	{ to: MONITORING_MORE, label: "more", icon: Ellipsis },
+];
