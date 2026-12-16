@@ -1,4 +1,5 @@
 import i18n from "@/Utils/i18n";
+import icon from "@/saas/beacon/beacon-icon.png";
 import mark from "@/saas/beacon/mark.svg";
 
 // Hosted mode's strings: the Beacon dashboard and its sign-in.
@@ -462,4 +463,8 @@ export const brandAsBeacon = () => {
 	document
 		.querySelector<HTMLLinkElement>("link[rel~='icon']")
 		?.setAttribute("href", mark);
+	// also what the server's HTML shell names as the link-preview image (server/src/saas/brandShell.ts)
+	document.head.append(
+		Object.assign(document.createElement("link"), { rel: "apple-touch-icon", href: icon })
+	);
 };

@@ -2,10 +2,11 @@
  * Hosted (SaaS) mode: everything that turns Checkmate into a multi-customer service lives in this folder.
  * Upstream code calls only the hooks exported here; with SAAS_ENABLED unset each hook is a no-op or a pass-through.
  */
-import { Router, type Application } from "express";
+import { Router, type Application, type RequestHandler } from "express";
 import { createVerifyMcpApiKey } from "@/api/middleware/verifyMcpApiKey.js";
 import type { JobHandlers } from "@/worker/worker.interface.js";
 import { scopeJobHandlers } from "@/saas/jobs.js";
+import { createBrandShell } from "@/saas/brandShell.js";
 import { authApiLimiter } from "@/api/middleware/rateLimiter.js";
 import { buildRouter, type AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
 import type { ApiServices } from "@/config/services.api.js";
@@ -33,6 +34,12 @@ export const saas = {
 
 	// config/services.worker.ts: each job runs as its monitor's team, or as system
 	scopeJobHandlers: (handlers: JobHandlers): JobHandlers => (saasConfig.enabled ? scopeJobHandlers(handlers) : handlers),
+
+	// app.ts, before express.static: the HTML shell, link previews included, says Beacon
+	brandShell: (frontendPath: string, services: ApiServices): RequestHandler =>
+		saasConfig.enabled
+			? createBrandShell(frontendPath, services.settingsService.getSettings().clientHost, services.statusPagesRepository, services.logger)
+			: (_req, _res, next) => next(),
 
 	// config/services.shared.ts: every email says Beacon, not Checkmate; each template is rebranded once, as it compiles
 	brandTemplates: <T>(compile: (source: string) => T) =>

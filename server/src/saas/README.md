@@ -12,7 +12,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `server/src/config/routes.ts`                                         | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                               |
 | `server/src/config/services.worker.ts`                                | `saas.scopeJobHandlers({...})` around the job handler map                                                                                    |
 | `server/src/config/services.shared.ts`                                | `saas.brandTemplates(compile)` around the email template compiler: emails say Beacon, not Checkmate                                          |
-| `server/src/app.ts`                                                   | a JSON parser on `/api/v1/saas/connect/webhook` that keeps the raw body, which connect's signature covers                                    |
+| `server/src/app.ts`                                                   | `saas.brandShell` before `express.static` (Beacon in the HTML shell and link previews); a raw-body JSON parser for connect's webhook         |
 | `server/src/domain/incidents/incident.service.ts`                     | an incident whose resolver another team holds (an agency) or was deleted still opens, with `resolvedByEmail`                                 |
 | `server/package.json`, `server/package-lock.json`                     | the `openid-client` dependency                                                                                                               |
 | `client/src/Pages/CreateMonitor/index.tsx`                            | `useHiddenMonitorTypes()` shows paid types the team has not switched on as locked, "Not on this plan."                                       |
@@ -78,3 +78,4 @@ A customer not seen yet is created, so billing can switch features on before the
 
 - The per-team limit uses the in-memory store: it counts per API process.
 - Checkmate Connect backups do not include the `saas_*` collections. Back hosted mode up at the database.
+- Slack, Teams, Matrix, Pushover, Signalgrid, Mattermost, ntfy, Rocket.Chat and PagerDuty messages still name Checkmate: each provider builds its own text, with no shared hook short of editing 8 upstream files.

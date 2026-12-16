@@ -17,6 +17,7 @@ import { createStatusPageDocumentCsp } from "@/api/middleware/statusPageDocument
 import { createClientConfigScript } from "@/api/middleware/clientConfigScript.js";
 import { ApiServices } from "@/config/services.api.js";
 import { logContext } from "./utils/logger/logContext.js";
+import { saas } from "@/saas/index.js";
 
 export const createApp = ({
 	apiServices: services,
@@ -60,6 +61,7 @@ export const createApp = ({
 	// fallback config.js in the client build output
 	app.get("/config.js", createClientConfigScript(envSettings.clientConfig));
 
+	app.use(saas.brandShell(frontendPath, services));
 	app.use(express.static(frontendPath));
 
 	app.use("/api/v1/monitors/import/json", express.json({ limit: "10mb" }));
