@@ -44,6 +44,9 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 				: "password" in signIn
 					? { email: { email: person.email, sendCode: {} }, password: { password: signIn.password, changeRequired: false } }
 					: { email: { email: person.email, isVerified: true }, idpLinks: [signIn.idpLink] }),
+		}).catch((error: unknown) => {
+			// usernames are the email and unique in the instance: a 409 is an email that already has an account
+			throw answeredStatus(error) === 409 ? new AppError(saasErrors.emailTaken, { service: "zitadel" }) : error;
 		});
 		try {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
@@ -85,7 +88,11 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 			}
 		},
 		emailTaken: async (email: string) =>
-			((await call<{ result?: unknown[] }>("/v2/users", { queries: [{ emailQuery: { emailAddress: email } }] })).result?.length ?? 0) > 0,
+			((
+				await call<{ result?: unknown[] }>("/v2/users", {
+					queries: [{ emailQuery: { emailAddress: email, method: "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE" } }],
+				})
+			).result?.length ?? 0) > 0,
 		deleteOrg: (orgId: string) => call(`/v2/organizations/${orgId}`, undefined, undefined, "DELETE"),
 
 		/**

@@ -87,4 +87,5 @@ A customer not seen yet is created, so billing can switch features on before the
 - A website's Google page (search totals, top searches, sitemaps) and its Search Console property are kept for 10 minutes per API process.
 - A website's crawler report is kept for 10 minutes per API process, per team and range; its pages and the agency's client list share it.
 - Checkmate Connect backups do not include the `saas_*` collections. Back hosted mode up at the database.
+- A crash mid sign-up can leave a Zitadel org without a Beacon account; remove it in the console.
 - Slack, Teams, Matrix, Pushover, Signalgrid, Mattermost, ntfy, Rocket.Chat and PagerDuty messages still name Checkmate: each provider builds its own text, with no shared hook short of editing 8 upstream files.
