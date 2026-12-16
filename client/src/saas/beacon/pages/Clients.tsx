@@ -73,7 +73,11 @@ export const Clients = () => {
 				/>
 				<Kpi
 					label={t("saas.beacon.clients.visits")}
-					value={clients ? formatNumber(visits) : PLACEHOLDER}
+					value={
+						clients && !lines.some((l) => l.site && l.site.crawlerVisits == null)
+							? formatNumber(visits)
+							: PLACEHOLDER
+					}
 				/>
 			</Grid>
 			<Card scroll>
