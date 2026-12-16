@@ -1,6 +1,7 @@
 import type { Monitor } from "@/domain/monitors/monitor.type.js";
 import type { Check } from "@/domain/checks/check.type.js";
 import { AppError } from "@/utils/AppError.js";
+import { userErrors } from "@/domain/users/user.errors.js";
 import { getDateForRange } from "@/utils/dataUtils.js";
 import type { IIncidentsRepository } from "@/domain/incidents/incident.repository.interface.js";
 import type { IMonitorsRepository } from "@/domain/monitors/monitor.repository.interface.js";
@@ -170,7 +171,11 @@ export class IncidentService implements IIncidentService {
 			const monitor = await this.monitorsRepository.findById(incident.monitorId, teamId);
 			let user = null;
 			if (incident.resolvedBy) {
-				user = await this.usersRepository.findById(incident.resolvedBy);
+				// a resolver from another team (an agency) or a deleted user: the incident still shows, with resolvedByEmail
+				user = await this.usersRepository.findById(incident.resolvedBy).catch((error: unknown) => {
+					if (error instanceof AppError && error.definition === userErrors.notFound) return null;
+					throw error;
+				});
 			}
 			return { incident, monitor, user };
 		} catch (error: unknown) {
