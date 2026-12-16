@@ -6,5 +6,5 @@ export const oidcErrors = {
 	noCustomer: { status: 403, description: "The sign-in provider named no customer for this account" },
 	otherCustomer: { status: 403, description: "This account already belongs to another customer" },
 	notOperator: { status: 403, description: "This provider account is listed as the operator, but there is no operator (superadmin) account yet" },
-	emailInUse: { status: 409, description: "This email is already used by an account that signs in with a password" },
+	emailInUse: { status: 409, description: "This email is already used by another account" },
 } satisfies Record<string, ErrorDefinition>;

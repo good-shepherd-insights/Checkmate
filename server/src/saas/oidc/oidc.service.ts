@@ -153,7 +153,11 @@ export class OidcService implements IOidcService {
 			[from.email, from.given_name, from.family_name].every((v) => typeof v === "string" && v !== "")
 				? { email: from.email as string, firstName: from.given_name as string, lastName: from.family_name as string }
 				: null;
-		const person = read(claims) ?? read(await client.fetchUserInfo(await this.config(), accessToken, claims.sub));
+		const userInfo = async () =>
+			client.fetchUserInfo(await this.config(), accessToken, claims.sub).catch((error: unknown) => {
+				throw new AppError(oidcErrors.signInFailed, { message: "The provider's user info failed", service: SERVICE_NAME, details: { error } });
+			});
+		const person = read(claims) ?? read(await userInfo());
 		if (!person) throw new AppError(oidcErrors.signInFailed, { message: "The provider sent no email or name", service: SERVICE_NAME });
 		return person;
 	};
@@ -175,8 +179,8 @@ export class OidcService implements IOidcService {
 			const existing = await this.usersRepository.findById(linkedUserId);
 			if (existing.teamId !== teamId) throw new AppError(oidcErrors.otherCustomer, { service: SERVICE_NAME });
 			const sameRole = existing.role.length === role.length && existing.role.every((r) => role.includes(r));
-			const same = sameRole && existing.firstName === firstName && existing.lastName === lastName;
-			return same ? existing : this.usersRepository.updateById(existing.id, { role, firstName, lastName });
+			const same = sameRole && existing.firstName === firstName && existing.lastName === lastName && existing.email === email;
+			return same ? existing : this.usersRepository.updateById(existing.id, { role, firstName, lastName, email });
 		}
 		let user: UserResponse;
 		try {
@@ -192,6 +196,8 @@ export class OidcService implements IOidcService {
 			});
 		} catch (error: unknown) {
 			if (typeof error === "object" && error !== null && "code" in error && error.code === MONGO_DUPLICATE_KEY) {
+				const holder = await this.usersRepository.findByEmail(email).catch(() => null);
+				this.logger.warn({ holderId: holder?.id, holderTeamId: holder?.teamId, teamId }, "A first sign-in's email is held by another user");
 				throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
 			}
 			throw error;
