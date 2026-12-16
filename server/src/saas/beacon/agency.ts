@@ -1,6 +1,8 @@
 import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
+import rateLimit from "express-rate-limit";
+import { tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
@@ -10,13 +12,25 @@ import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
+import { MS_PER_HOUR } from "@/utils/time.js";
 
 const SERVICE_NAME = "beaconAgency";
 const CRAWLER_DAYS = 30;
+const INVITES_PER_HOUR = 20;
 
 // An agency user working in a client's team carries their own team as homeTeamId; everyone else works in their own
 type SessionUser = NonNullable<Request["user"]> & { homeTeamId?: string };
 const homeTeamOf = (req: Request) => String((req.user as SessionUser).homeTeamId ?? req.user?.teamId);
+
+// Adding a client or a member tells whether an email already has an account at Zitadel: few a team, so it can't be a lookup
+const inviteLimiter = rateLimit({
+	windowMs: MS_PER_HOUR,
+	limit: INVITES_PER_HOUR,
+	standardHeaders: true,
+	legacyHeaders: false,
+	keyGenerator: (req) => `invite:${homeTeamOf(req)}`,
+	handler: tooManyRequests,
+});
 
 // Zitadel takes names of 1 to 200 characters
 const personName = z.string().trim().min(1).max(200);
@@ -85,7 +99,7 @@ export const createAgency = (
 	});
 
 	// Add a client: its own Zitadel organization and admin, managed by this agency
-	router.post("/agency/clients", requireAgency, requireAdmin, async (req, res) => {
+	router.post("/agency/clients", requireAgency, requireAdmin, inviteLimiter, async (req, res) => {
 		const { name, ...admin } = newCustomer.parse(req.body);
 		const own = (await home(req)) as Customer;
 		// checked first: the admin's invite would fail and leave an empty client
@@ -135,7 +149,7 @@ export const createAgency = (
 	};
 	router.get("/team/members", async (req, res) => send(res, await zitadel.members(await teamOrg(req))));
 
-	router.post("/team/members", requireAdmin, async (req, res) => {
+	router.post("/team/members", requireAdmin, inviteLimiter, async (req, res) => {
 		const { admin, ...member } = newMember.parse(req.body);
 		send(res, { userId: await zitadel.inviteMember(await teamOrg(req), member, admin) }, "Invitation sent");
 	});
