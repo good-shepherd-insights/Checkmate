@@ -8,6 +8,7 @@ import type { Agency } from "@/saas/beacon/agency.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 import { NotificationModel } from "@/domain/notifications/notification.model.js";
+import { MonitorModel } from "@/domain/monitors/monitor.model.js";
 
 const hostParam = z.object({ hostname: z.string().min(1).max(253) });
 // The domain the person typed in Beacon; connect cleans and checks it, then opens with it in its box
@@ -87,6 +88,8 @@ export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports
 		const site = await SiteModel.findOne({ hostname });
 		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
 			if (!monitorId) continue;
+			// setup may adopt the team's own older monitor for this site: only monitors made with or after the site go, older ones are just unlinked
+			if (!(await MonitorModel.exists({ _id: monitorId, createdAt: { $gte: site?._id.getTimestamp() } }))) continue;
 			await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
 				if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
 			});
