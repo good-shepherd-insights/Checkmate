@@ -3,12 +3,11 @@ import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient, CrawlerReports } from "@/saas/beacon/beacon.client.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
+import type { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
 import { alertName, type Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
-import { NotificationModel } from "@/domain/notifications/notification.model.js";
-import { MonitorModel } from "@/domain/monitors/monitor.model.js";
 
 // The domain the person typed in Beacon; connect cleans and checks it, then opens with it in its box
 const addBody = z.object({ domain: z.string().trim().min(1).max(2048).optional() });
@@ -41,6 +40,7 @@ export const createSitesRouter = (
 	setup: Setup,
 	agency: Agency,
 	sites: SitesRepository,
+	monitors: SiteMonitorsRepository,
 	services: ApiServices
 ) => {
 	const router = Router();
@@ -94,14 +94,14 @@ export const createSitesRouter = (
 		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
 			if (!monitorId) continue;
 			// setup may adopt the team's own older monitor for this site: only monitors made with or after the site go, older ones are just unlinked
-			if (!(await MonitorModel.exists({ _id: monitorId, createdAt: { $gte: site?._id.getTimestamp() } }))) continue;
+			if (!(await monitors.madeSince(monitorId, site?._id.getTimestamp()))) continue;
 			await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
 				if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
 			});
 		}
 		// deleteMonitor leaves notifications: the site's down alert goes by its name (found on a retry too), and like the monitors
 		// only if made with or after the site, so a team's own notification of that name is kept (no site row: no date, so none goes)
-		if (site) await NotificationModel.deleteOne({ teamId, notificationName: alertName(hostname), createdAt: { $gte: site._id.getTimestamp() } });
+		if (site) await monitors.removeAlertMadeSince(teamId, alertName(hostname), site._id.getTimestamp());
 		await sites.remove(hostname);
 		send(res, { hostname }, "Website removed");
 	});

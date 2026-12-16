@@ -79,7 +79,7 @@ export const mountBeacon = (
 	const google = createGoogle(config.google, sites, services);
 	app.get("/api/v1/saas/google/callback", google.callback);
 	app.use("/api/v1/saas/google", auth.jwt, google.router);
-	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, crawlers, setup, agency, sites, services));
+	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, crawlers, setup, agency, sites, monitors, services));
 	app.use("/api/v1/saas", Router().use(["/me", "/agency", "/team"], auth.jwt), agency.router);
 
 	if (!operator) return;
