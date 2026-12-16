@@ -31,6 +31,7 @@ const Logo = () => {
 			gap={LAYOUT.XS_PLUS}
 			color={theme.palette.text.primary}
 			sx={{ textDecoration: "none" }}
+			aria-label={t("saas.beacon.brand")}
 		>
 			<Box
 				component="img"

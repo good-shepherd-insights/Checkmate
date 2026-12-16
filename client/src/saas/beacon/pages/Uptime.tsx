@@ -89,6 +89,15 @@ export const Uptime = () => {
 					display="flex"
 					gap={LAYOUT.XXS}
 					height={BAR_HEIGHT}
+					{...(buckets.length > 0 && {
+						role: "img",
+						"aria-label": t("saas.beacon.uptime.barsSummary", {
+							from: formatDate(buckets[0], "date"),
+							to: formatDate(buckets.at(-1), "date"),
+							down: down.size,
+							total: buckets.length,
+						}),
+					})}
 				>
 					{buckets.map((bucket) => (
 						<Tooltip

@@ -33,6 +33,10 @@ export const CrawlerChart = ({
 		ai: r.ai ?? 0,
 		other: (r.social ?? 0) + (r.tool ?? 0) + (r.other ?? 0),
 	}));
+	const counts = SERIES.map(
+		(key) =>
+			`${t(`saas.beacon.overview.series.${key}`)} ${formatNumber(rows.reduce((n, r) => n + r[key], 0))}`
+	).join(", ");
 	return (
 		<Stack
 			gap={LAYOUT.SM}
@@ -65,6 +69,12 @@ export const CrawlerChart = ({
 				flex={{ md: 1 }}
 				minHeight={{ md: 0 }}
 				height={fill ? { xs: CHART_HEIGHT, md: "auto" } : CHART_HEIGHT}
+				role="img"
+				aria-label={t("saas.beacon.overview.chartSummary", {
+					from: formatDate(rows[0]?.day, "date"),
+					to: formatDate(rows.at(-1)?.day, "date"),
+					counts,
+				})}
 			>
 				<ResponsiveContainer
 					width="100%"
