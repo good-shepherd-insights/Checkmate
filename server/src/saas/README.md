@@ -27,6 +27,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `client/src/Pages/NotFound/index.tsx`                                 | a plain title, without Checkmate's drawing                                                                                                   |
 | `client/src/Pages/Settings/index.tsx`                                 | hides the installation's tabs from customers, and Checkmate's About box                                                                      |
 | `client/src/Pages/StatusPage/Status/themes/shared/BaseStatusPage.tsx` | hides the "Powered by Checkmate" footer                                                                                                      |
+| `client/src/Components/design-elements/Table.tsx`                     | a phone card's value wraps or ellipsizes inside the card, so a long email or URL never widens the page                                       |
 
 ## What it does
 

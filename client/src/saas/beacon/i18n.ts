@@ -437,13 +437,22 @@ i18n.addResourceBundle(
 const NAMED = [
 	"pages.checks.header.description",
 	"pages.statusPages.form.basicInfo.option.customDomain.helper",
-	"pages.apiKeys.fallback.description",
+	"pages.proxies.form.server.description",
 	"components.egressBanner.degraded",
 	"components.egressBanner.degradedNoTime",
 	"components.sidebar.cards.docker.description",
 ];
-// "close to the classic Checkmate look" would be false with Beacon's name in it
-const REFINED_THEME = "pages.statusPages.form.theme.options.refined.description";
+// Upstream text that stays wrong for Beacon with its name in it (claims, other brands, tabs it doesn't have):
+// the same English in every locale
+const rewritten = (brand: string): Record<string, string> => ({
+	"pages.statusPages.form.theme.options.refined.description": "Clean and professional.",
+	"pages.notifications.form.ntfy.placeholderTopic": "beacon-alerts",
+	"pages.settings.header.description": "Tags, proxies and API keys for your monitors.",
+	"pages.createMonitor.form.general.option.url.placeholder": "https://example.com",
+	"pages.statusPages.form.basicInfo.option.name.placeholder": "Your company",
+	"pages.apiKeys.form.name.placeholder": "My integration",
+	"pages.apiKeys.fallback.description": `Create an API key to let another tool, such as a reporting tool, read from or manage this ${brand}.`,
+});
 
 // Beacon's name and mark wherever Checkmate shows its own, the browser tab included; once, so a title Checkmate set since stays
 export const brandAsBeacon = () => {
@@ -453,7 +462,7 @@ export const brandAsBeacon = () => {
 		const set = (key: string, value: string) =>
 			i18n.addResource(lng, "translation", key, value);
 		set("common.appName", brand);
-		set(REFINED_THEME, "Clean and professional.");
+		for (const [key, value] of Object.entries(rewritten(brand))) set(key, value);
 		for (const key of NAMED) {
 			const text = i18n.getResource(lng, "translation", key);
 			if (typeof text === "string") set(key, text.replaceAll("Checkmate", brand));

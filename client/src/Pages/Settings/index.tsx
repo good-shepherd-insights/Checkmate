@@ -544,6 +544,8 @@ export const SettingsPage = () => {
 					<Tabs
 						value={activeTab}
 						onChange={(_, value: SettingsTabKey) => handleTabChange(value)}
+						variant="scrollable"
+						allowScrollButtonsMobile
 					>
 						{visibleTabs.map((tab) => (
 							<Tab
