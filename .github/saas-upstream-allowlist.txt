@@ -9,6 +9,7 @@ server/src/config/services.worker.ts
 server/src/config/services.shared.ts
 server/package.json
 server/package-lock.json
+server/src/utils/logger/logger.ts
 client/src/Pages/CreateMonitor/index.tsx
 client/src/Components/sidebar/index.tsx
 client/src/Pages/Dashboard/index.tsx

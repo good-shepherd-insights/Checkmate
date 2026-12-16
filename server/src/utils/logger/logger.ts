@@ -75,7 +75,10 @@ const maskUrls = (text: string): string =>
 
 // The first segment after /heartbeat/ is the team ping key; the slug stays visible
 const HEARTBEAT_KEY_PATTERN = /(\/api\/v1\/heartbeat\/)[^/?#]+/;
-export const redactRequestPath = (url: string): string => url.replace(HEARTBEAT_KEY_PATTERN, "$1[Redacted]");
+// A sign-in callback's code and state are credentials until used
+const OAUTH_QUERY_PATTERN = /([?&](?:code|state)=)[^&#]*/g;
+export const redactRequestPath = (url: string): string =>
+	url.replace(HEARTBEAT_KEY_PATTERN, "$1[Redacted]").replace(OAUTH_QUERY_PATTERN, "$1[Redacted]");
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
