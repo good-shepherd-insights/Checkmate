@@ -30,6 +30,7 @@ export const HeaderActions = () => {
 	const { t } = useTranslation();
 	const { versionInfo } = useAppVersion();
 	const hidden = useHiddenSections().has("appVersion");
+	const brand = useHiddenSections().has("checkmateBrand"); // the links are Checkmate's Discord, docs and changelog
 	const showUpdate = Boolean(
 		!hidden && versionInfo?.updateAvailable && versionInfo.latest
 	);
@@ -106,7 +107,7 @@ export const HeaderActions = () => {
 						rel="noopener noreferrer"
 						alignItems={"center"}
 						justifyContent="center"
-						display="inline-flex"
+						display={brand ? "none" : "inline-flex"}
 						width={HEADER_LINK_WIDTH}
 						height={INPUT_BASE_HEIGHT}
 						color={theme.palette.text.secondary}

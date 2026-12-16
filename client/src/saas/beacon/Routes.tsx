@@ -13,7 +13,7 @@ import type { RootState } from "@/Types/state";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
-import { nameAsBeacon } from "@/saas/beacon/i18n";
+import { brandAsBeacon } from "@/saas/beacon/i18n";
 import { Shell } from "@/saas/beacon/Shell";
 import { AddClient } from "@/saas/beacon/pages/AddClient";
 import { Clients } from "@/saas/beacon/pages/Clients";
@@ -125,7 +125,7 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 
 	if (hosted === null) return null; // not known yet: nothing, rather than a screen in the wrong theme
 	if (!hosted) return children;
-	nameAsBeacon(); // before any child renders the name
+	brandAsBeacon(); // before any child renders the name
 	if (signIn) return <ProviderSignIn />;
 	if (open) return children;
 	if (pathname === MONITORING_MORE)

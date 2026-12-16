@@ -1,4 +1,5 @@
 import i18n from "@/Utils/i18n";
+import mark from "@/saas/beacon/mark.svg";
 
 // Hosted mode's strings: the Beacon dashboard and its sign-in.
 i18n.addResourceBundle(
@@ -431,11 +432,34 @@ i18n.addResourceBundle(
 	false
 );
 
-// Beacon's name wherever Checkmate shows its own, the browser tab included; once, so a title Checkmate set since stays
-export const nameAsBeacon = () => {
+// Upstream strings a customer or agency can reach that name Checkmate: "Checkmate" becomes Beacon in every locale
+const NAMED = [
+	"pages.checks.header.description",
+	"pages.statusPages.form.basicInfo.option.customDomain.helper",
+	"pages.apiKeys.fallback.description",
+	"components.egressBanner.degraded",
+	"components.egressBanner.degradedNoTime",
+	"components.sidebar.cards.docker.description",
+];
+// "close to the classic Checkmate look" would be false with Beacon's name in it
+const REFINED_THEME = "pages.statusPages.form.theme.options.refined.description";
+
+// Beacon's name and mark wherever Checkmate shows its own, the browser tab included; once, so a title Checkmate set since stays
+export const brandAsBeacon = () => {
 	const brand = i18n.t("saas.beacon.brand");
 	if (i18n.t("common.appName") === brand) return;
-	for (const lng of Object.keys(i18n.store.data))
-		i18n.addResource(lng, "translation", "common.appName", brand);
+	for (const lng of Object.keys(i18n.store.data)) {
+		const set = (key: string, value: string) =>
+			i18n.addResource(lng, "translation", key, value);
+		set("common.appName", brand);
+		set(REFINED_THEME, "Clean and professional.");
+		for (const key of NAMED) {
+			const text = i18n.getResource(lng, "translation", key);
+			if (typeof text === "string") set(key, text.replaceAll("Checkmate", brand));
+		}
+	}
 	document.title = brand;
+	document
+		.querySelector<HTMLLinkElement>("link[rel~='icon']")
+		?.setAttribute("href", mark);
 };
