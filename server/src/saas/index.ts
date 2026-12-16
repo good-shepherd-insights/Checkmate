@@ -28,6 +28,9 @@ import { afterAuthAsTeam, requestAsSystem, wrapAuthLookup } from "@/saas/request
 import { runAsSystem } from "@/saas/tenantContext.js";
 import { assertSaasPluginsApplied } from "@/saas/tenantScope.plugin.js";
 
+// What the settings screens a customer or agency reaches read: retention, whether a PageSpeed key is set, the URL toggle, the save version
+const CUSTOMER_SETTINGS = ["checkTTL", "rollupTTL", "pagespeedKeySet", "showURL", "updatedAt"];
+
 export const saas = {
 	// index.ts: startup (connect, migrations, job seeding, worker loops) works across teams
 	runStartup: <T>(start: () => Promise<T>): Promise<T> => (saasConfig.enabled ? runAsSystem(start) : start()),
@@ -80,6 +83,17 @@ export const saas = {
 		app.post("/api/v1/auth/login", signInGuard.password);
 		app.post("/api/v1/auth/recovery/request", signInGuard.password);
 		app.post("/api/v1/auth/register", signInGuard.register);
+		// The operator's settings (mail server, egress targets, thresholds) are not the customers': they get only what their screens read
+		app.get("/api/v1/settings", (req, res, next) => {
+			const json = res.json.bind(res);
+			res.json = (body: { data?: { settings?: Record<string, unknown> } }) =>
+				json(
+					req.user?.role?.includes("superadmin") || !body?.data?.settings
+						? body
+						: { ...body, data: { ...body.data, settings: Object.fromEntries(CUSTOMER_SETTINGS.map((key) => [key, body.data?.settings?.[key]])) } }
+				);
+			next();
+		});
 		// upstream invites end at that same register page: people join through the provider (Team, Clients), never a Checkmate invite
 		app.use("/api/v1/invite", signInGuard.register);
 		app.use(
