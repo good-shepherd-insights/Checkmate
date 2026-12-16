@@ -663,17 +663,19 @@ export const SettingsPage = () => {
 									}
 								/>
 								{/* URL Settings */}
-								<ConfigBox
-									title={t("pages.settings.form.url.title")}
-									subtitle={t("pages.settings.form.url.description")}
-									rightContent={
-										<FormSwitchField
-											name="showURL"
-											label={t("pages.settings.form.url.option.showURL.label")}
-											labelPlacement="start"
-										/>
-									}
-								/>
+								{!hidden.has("showURL") && (
+									<ConfigBox
+										title={t("pages.settings.form.url.title")}
+										subtitle={t("pages.settings.form.url.description")}
+										rightContent={
+											<FormSwitchField
+												name="showURL"
+												label={t("pages.settings.form.url.option.showURL.label")}
+												labelPlacement="start"
+											/>
+										}
+									/>
+								)}
 								{/* About */}
 								{!hidden.has("about") && (
 									<ConfigBox
@@ -1298,15 +1300,17 @@ export const SettingsPage = () => {
 								</Alert>
 							)}
 
-							<Button
-								loading={isSaving}
-								type="submit"
-								variant="contained"
-								color="primary"
-								disabled={!form.formState.isValid}
-							>
-								{t("common.buttons.save")}
-							</Button>
+							{!hidden.has("showURL") && (
+								<Button
+									loading={isSaving}
+									type="submit"
+									variant="contained"
+									color="primary"
+									disabled={!form.formState.isValid}
+								>
+									{t("common.buttons.save")}
+								</Button>
+							)}
 						</Stack>
 					</Stack>
 				)}

@@ -52,6 +52,7 @@ const OPERATOR_ONLY = [
 	"integrations",
 	"data",
 	"connect",
+	"showURL", // the one server setting on General; with it hidden, nothing left there for Save to send
 ];
 
 // Upstream pieces to hide; empty when hosted mode is off. Known signed out too (public status pages, the 404), and
