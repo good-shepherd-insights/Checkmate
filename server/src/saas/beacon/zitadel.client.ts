@@ -1,5 +1,5 @@
 import type { SaasConfig } from "@/saas/config.js";
-import { callJson } from "@/saas/beacon/http.js";
+import { answeredStatus, callJson } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -27,14 +27,17 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 	};
 	const projectId = () => config?.projectId ?? "";
 
-	// A person in an organization; admin gets the Checkmate admin role. Without a password (they signed up with their own),
-	// Zitadel emails them to set up their sign-in
+	/**
+	 * A person in an organization; admin gets the Checkmate admin role. Invited, Zitadel emails them to set up their
+	 * sign-in; signing up with their own password, it emails a code that verifies their address.
+	 */
 	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string, password?: string) => {
 		const { userId } = await call<{ userId: string }>("/v2/users/human", {
 			organization: { orgId },
 			profile: { givenName: person.firstName, familyName: person.lastName },
-			email: { email: person.email, isVerified: false },
-			...(password && { password: { password, changeRequired: false } }),
+			...(password
+				? { email: { email: person.email, sendCode: {} }, password: { password, changeRequired: false } }
+				: { email: { email: person.email, isVerified: false } }),
 		});
 		try {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
@@ -62,15 +65,24 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 			return name;
 		},
 
-		// A new customer's organization. Link it before setUp, so a failed step there never leaves it unlinked
-		createOrg: async (name: string) => (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId,
+		// A new customer's organization; agency.ts's addCustomer sets it up, links it last, and deletes it on any failure
+		createOrg: async (name: string) => {
+			try {
+				return (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId;
+			} catch (error) {
+				// organization names are unique in the instance; nothing was made, so nothing to undo
+				if (answeredStatus(error) === 409) throw new AppError(saasErrors.nameTaken, { service: "zitadel" });
+				throw error;
+			}
+		},
 		emailTaken: async (email: string) =>
 			((await call<{ result?: unknown[] }>("/v2/users", { queries: [{ emailQuery: { emailAddress: email } }] })).result?.length ?? 0) > 0,
 		deleteOrg: (orgId: string) => call(`/v2/organizations/${orgId}`, undefined, undefined, "DELETE"),
 
 		/**
 		 * A new customer's organization made ready: the Beacon sign-in wording (an organization's wording does not inherit
-		 * the instance's), the Checkmate project granted to it, and its first admin.
+		 * the instance's), the Checkmate project granted to it, and its first admin: invited by email, or with their own
+		 * password and an emailed code that verifies their address.
 		 */
 		setUp: async (organizationId: string, admin: Person, password?: string) => {
 			const wording = await call<{ translations: unknown }>("/v2/settings/hosted_login_translation?instance=true&locale=en");

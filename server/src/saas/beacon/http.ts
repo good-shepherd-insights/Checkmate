@@ -29,6 +29,9 @@ export const callJson = async <T>(service: string, url: string, init: RequestIni
 	return (text ? JSON.parse(text) : null) as T;
 };
 
+// The HTTP status a service answered, when callJson failed on its answer (not on reaching it)
+export const answeredStatus = (error: unknown) => (error instanceof AppError ? error.details?.status : undefined);
+
 // Checkmate's response shape; msg is shown to the person after a change, so it says what happened
 export const send = (res: ExpressResponse, data: unknown, msg = "OK") => res.json({ success: true, msg, data });
 

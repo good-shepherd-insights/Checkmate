@@ -10,7 +10,9 @@ export const saasErrors = {
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist
 	clientNotFound: { status: 404, description: "Client not found" },
 	customerNotFound: { status: 404, description: "Customer not found" },
-	emailTaken: { status: 409, description: "That email already has an account. Use a different admin email." },
+	emailTaken: { status: 409, description: "That email already has an account. Use a different email." },
+	nameTaken: { status: 409, description: "That business name is already registered. Use a different name." },
+	notADomain: { status: 400, description: "Type a domain like yourbusiness.com" },
 	notConfigured: { status: 503, description: "This part of Beacon is not set up on this server" },
 	googleNotConnected: { status: 404, description: "Google is not connected" },
 	googleLost: { status: 409, description: "Google stopped sharing data; connect again" },

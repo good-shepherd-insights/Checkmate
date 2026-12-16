@@ -35,6 +35,12 @@ export class CustomersRepository {
 		return toCustomer(customer);
 	};
 
+	// Undoes findOrCreate for a customer whose provider side was never finished: its row and its empty team
+	remove = async (externalId: string): Promise<void> => {
+		await CustomerModel.deleteOne({ externalId });
+		await TeamModel.deleteOne({ email: teamEmail(externalId) });
+	};
+
 	// null: the team is no customer's (the operator's own), so nothing is restricted
 	findByTeam = async (teamId: string): Promise<Customer | null> => {
 		const customer = await CustomerModel.findOne({ teamId }).lean<CustomerDocument>();

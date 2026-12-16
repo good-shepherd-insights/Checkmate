@@ -2,12 +2,13 @@ import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
-import { tooManyRequests } from "@/api/middleware/rateLimiter.js";
+import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
-import type { ZitadelClient } from "@/saas/beacon/zitadel.client.js";
+import type { Person, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
+import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
 import { saasConfig } from "@/saas/config.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
@@ -35,7 +36,14 @@ const inviteLimiter = rateLimit({
 // Zitadel takes names of 1 to 200 characters
 const personName = z.string().trim().min(1).max(200);
 const person = z.object({ email: z.email(), firstName: personName, lastName: personName });
-export const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
+const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
+// Base64 because app.ts's HTML sanitizer, which saas code can't skip, rewrites <, > and & in a plain password
+// Zitadel checks it against its policy; this only bounds it (its API takes 1 to 200)
+const passwordBase64 = z
+	.base64()
+	.transform((encoded) => Buffer.from(encoded, "base64").toString("utf8"))
+	.pipe(z.string().min(1).max(200));
+const signUp = newCustomer.extend({ passwordBase64 });
 const newMember = person.extend({ admin: z.boolean() });
 const switchBody = z.object({ teamId: z.string().min(1).max(64) });
 
@@ -78,7 +86,37 @@ export const createAgency = (
 		return { teamId: client.teamId, name: await zitadel.orgName(client.externalId), websites };
 	};
 
+	/**
+	 * A new customer: its Zitadel organization made ready (wording, project grant, first admin), then linked to a team.
+	 * Linked last, and any failure deletes the organization, so a customer is never half-made and a retry starts clean.
+	 */
+	const addCustomer = async (name: string, admin: Person, link: (orgId: string) => Promise<Customer>, password?: string) => {
+		// checked first: the admin's step would fail on it after the organization exists
+		if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
+		const orgId = await zitadel.createOrg(name);
+		try {
+			const userId = await zitadel.setUp(orgId, admin, password);
+			return { customer: await runAsSystem(() => link(orgId)), userId };
+		} catch (error) {
+			await runAsSystem(() => customers.remove(orgId)).catch((err: unknown) =>
+				services.logger.warn({ err, orgId }, "Removing a half-made customer failed")
+			);
+			await zitadel.deleteOrg(orgId).catch((err: unknown) => services.logger.warn({ err, orgId }, "Removing a half-made organization failed"));
+			throw error;
+		}
+	};
+
 	const router = Router();
+
+	// Create account on the Beacon login, the only sign-up: the person's own organization and team, with them as its admin.
+	// shortcut: every sign-up comes from the login's address, so authApiLimiter caps all sign-ups together at 15 a minute;
+	// have the login pass the visitor's address before sign-ups get near that
+	if (saasConfig.signupToken)
+		router.post("/signup", authApiLimiter, requireOperatorToken(saasConfig.signupToken), async (req, res) => {
+			const { name, passwordBase64, ...admin } = signUp.parse(req.body);
+			const { userId } = await addCustomer(name, admin, (orgId) => customers.findOrCreate(orgId), passwordBase64);
+			send(res, { userId }, "Account created");
+		});
 
 	// Who the caller is in Beacon: their own customer or agency, and the client they are viewing, if any
 	router.get("/me", async (req, res) => {
@@ -102,23 +140,8 @@ export const createAgency = (
 	router.post("/agency/clients", requireAgency, requireAdmin, inviteLimiter, async (req, res) => {
 		const { name, ...admin } = newCustomer.parse(req.body);
 		const own = (await home(req)) as Customer;
-		// checked first: the admin's invite would fail and leave an empty client
-		if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
-		const orgId = await zitadel.createOrg(name);
-		const client = await runAsSystem(() => customers.setAgency(orgId, own.externalId)).catch(async (error: unknown) => {
-			await zitadel.deleteOrg(orgId).catch(() => undefined); // unlinked, it would be an organization nobody sees
-			throw error;
-		});
-		// The client is linked now: a failed setup step must not look like "not added", or a retry makes a second one
-		const ready = await zitadel.setUp(orgId, admin).then(
-			() => true,
-			(error: unknown) => (services.logger.warn({ err: error, orgId }, "Setting up a new client failed"), false)
-		);
-		send(
-			res,
-			{ teamId: client.teamId, name },
-			ready ? "Client added. Their admin gets an email to sign in." : "Client added, but their admin's invitation failed. Invite them from Team."
-		);
+		const { customer: client } = await addCustomer(name, admin, (orgId) => customers.setAgency(orgId, own.externalId));
+		send(res, { teamId: client.teamId, name }, "Client added. Their admin gets an email to sign in.");
 	});
 
 	/**

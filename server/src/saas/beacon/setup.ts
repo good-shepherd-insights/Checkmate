@@ -1,7 +1,7 @@
 import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
-import { callJson } from "@/saas/beacon/http.js";
+import { answeredStatus, callJson } from "@/saas/beacon/http.js";
 import { ConnectSessionModel, SiteModel } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
@@ -88,11 +88,15 @@ export const createSetup = (
 	const running = new Set<string>();
 
 	return {
-		// Starts adding a website: the browser goes to the returned connect page. A domain only fills connect's box.
+		// Starts adding a website: the browser goes to the returned connect page
 		start: async (teamId: string, userId: string, ownerEmail?: string, domain?: string) => {
 			const session = await connect<{ id: string; url: string }>("/v1/sessions", {
 				method: "POST",
 				body: JSON.stringify({ returnUrl: returnUrl(), reference: teamId, ownerEmail, domain }),
+			}).catch((error: unknown) => {
+				// connect refuses what isn't a domain name; its other checks are on our own settings, which fail without one too
+				if (domain && answeredStatus(error) === 400) throw new AppError(saasErrors.notADomain, { service: SERVICE_NAME });
+				throw error;
 			});
 			await runAsSystem(() => ConnectSessionModel.create({ _id: session.id, teamId, userId }));
 			return { url: session.url };

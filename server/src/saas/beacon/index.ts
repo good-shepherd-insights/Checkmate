@@ -4,9 +4,7 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
-import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
-import { authApiLimiter } from "@/api/middleware/rateLimiter.js";
-import { createAgency, newCustomer } from "@/saas/beacon/agency.js";
+import { createAgency } from "@/saas/beacon/agency.js";
 import { createBeaconClient } from "@/saas/beacon/beacon.client.js";
 import { createGoogle } from "@/saas/beacon/google.js";
 import { createSetup } from "@/saas/beacon/setup.js";
@@ -26,8 +24,6 @@ const linkSiteBody = z.object({
 });
 const badgeBody = z.object({ credit: z.boolean(), credit_position: z.enum(["right", "left", "bottom"]).optional() }).strict();
 const linkAgencyBody = z.object({ agencyExternalId: z.string().min(1).max(200) });
-// Zitadel checks the password against its policy; the login checks it first, so a refusal here is rare
-const signupBody = newCustomer.extend({ password: z.string().min(1).max(200) });
 
 /**
  * The Beacon dashboard's server side: the customer's websites (Beacon), adding one (connect), and agencies (Zitadel).
@@ -52,25 +48,6 @@ export const mountBeacon = (
 		const done = await setup.onEvent(session.id);
 		res.status(done ? 200 : 409).json({ success: done, msg: done ? "OK" : "Already in progress" });
 	});
-
-	/**
-	 * Create account on the Beacon login: a new customer's own organization, with the person as its admin and their own
-	 * password. Only the login calls it. Nothing is made before the checks pass, and a failed step removes the organization.
-	 * The team is made at their first sign-in, as for every customer.
-	 */
-	// shortcut: every sign-up comes from the login's address, so authApiLimiter caps all sign-ups together at 15 a minute;
-	// have the login pass the visitor's address before sign-ups get near that
-	if (config.signupToken)
-		app.post("/api/v1/saas/signup", authApiLimiter, requireOperatorToken(config.signupToken), async (req, res) => {
-			const { name, password, ...admin } = signupBody.parse(req.body);
-			if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: "beaconSignup" });
-			const orgId = await zitadel.createOrg(name);
-			const userId = await zitadel.setUp(orgId, admin, password).catch(async (error: unknown) => {
-				await zitadel.deleteOrg(orgId).catch((err: unknown) => services.logger.error({ err, orgId }, "Removing a half-made sign-up failed"));
-				throw error;
-			});
-			res.status(201).json({ success: true, msg: "Account created", data: { organizationId: orgId, userId } });
-		});
 
 	const google = createGoogle(config.google, services);
 	app.get("/api/v1/saas/google/callback", google.callback);
