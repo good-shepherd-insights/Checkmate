@@ -430,3 +430,12 @@ i18n.addResourceBundle(
 	true,
 	false
 );
+
+// Beacon's name wherever Checkmate shows its own, the browser tab included; once, so a title Checkmate set since stays
+export const nameAsBeacon = () => {
+	const brand = i18n.t("saas.beacon.brand");
+	if (i18n.t("common.appName") === brand) return;
+	for (const lng of Object.keys(i18n.store.data))
+		i18n.addResource(lng, "translation", "common.appName", brand);
+	document.title = brand;
+};

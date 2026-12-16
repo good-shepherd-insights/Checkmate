@@ -118,7 +118,7 @@ export const Logo = (props: StackProps) => {
 					variant="h2"
 					fontWeight={fontWeights.medium}
 				>
-					{t(beacon ? "saas.beacon.brand" : "common.appName")}
+					{t("common.appName")}
 				</Typography>
 			</Box>
 			<ToggleButton
