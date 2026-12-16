@@ -92,7 +92,13 @@ const beaconTheme = createTheme(
 			body2: { fontSize: t.size.note, color: t.muted, lineHeight: 1.4 },
 		},
 		components: {
-			MuiCssBaseline: { styleOverrides: { body: { fontFeatureSettings: '"tnum" 1' } } },
+			MuiCssBaseline: {
+				styleOverrides: {
+					body: { fontFeatureSettings: '"tnum" 1' },
+					// upstream's useToast cuts every toast to one line with an inline style, so on a phone a refusal loses its instruction
+					".Toastify__toast": { whiteSpace: "normal !important" },
+				},
+			},
 			MuiContainer: {
 				styleOverrides: {
 					// MUI's gutters are 2 and 3 spacing units, meant for 8px spacing; Checkmate's unit is 2px
