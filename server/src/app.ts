@@ -127,6 +127,9 @@ export const createApp = ({
 	// Main app routes
 	setupRoutes(app, controllers, services);
 
+	// an unknown API path gets a JSON 404, never the app shell or a file error that names server paths
+	app.use("/api", (_req, res) => res.status(404).json({ status: 404, msg: "Not found" }));
+
 	// FE routes
 	app.get("/{*splat}", (req, res) => {
 		res.sendFile(path.join(frontendPath, "index.html"));
