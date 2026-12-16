@@ -139,6 +139,8 @@ i18n.addResourceBundle(
 					refreshChosen: "Refresh {{count}} chosen",
 					refreshAll: "Refresh all pages",
 					clearCache: "Clear cache",
+					clearCacheTitle: "Clear the cache for {{hostname}}?",
+					clearCacheBody: "Every page and image will load fresh from your site.",
 					note: "Refresh chosen fetches the pages you tick fresh from your site now. Clear cache makes every page and image load fresh from your site.",
 				},
 				crawlers: {

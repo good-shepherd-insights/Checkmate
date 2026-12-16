@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import { usePost } from "@/Hooks/UseApi";
+import { Dialog } from "@/Components/inputs";
 import { siteApi } from "@/saas/beacon/api";
 
 /**
@@ -12,6 +13,7 @@ export const useCacheActions = (hostname: string, onDone?: () => void) => {
 	const { t } = useTranslation();
 	const { post } = usePost();
 	const [busy, setBusy] = useState(false);
+	const [confirming, setConfirming] = useState(false); // clearing is the whole site at once, so it is asked first
 	const base = siteApi(hostname);
 	const act = async (path: string, body: object = {}) => {
 		setBusy(true);
@@ -26,10 +28,23 @@ export const useCacheActions = (hostname: string, onDone?: () => void) => {
 			<Button
 				variant="outlined"
 				disabled={busy}
-				onClick={() => act(`${base}/purge`)}
+				onClick={() => setConfirming(true)}
 			>
 				{t("saas.beacon.pages.clearCache")}
 			</Button>
+			<Dialog
+				open={confirming}
+				title={t("saas.beacon.pages.clearCacheTitle", { hostname })}
+				content={t("saas.beacon.pages.clearCacheBody")}
+				confirmText={t("saas.beacon.pages.clearCache")}
+				confirmColor="error"
+				onConfirm={async () => {
+					await act(`${base}/purge`);
+					setConfirming(false);
+				}}
+				onCancel={() => setConfirming(false)}
+				loading={busy}
+			/>
 			<Button
 				variant="contained"
 				disabled={busy}

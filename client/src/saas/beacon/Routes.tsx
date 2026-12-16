@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useMediaQuery, useTheme } from "@mui/material";
 import type { RootState } from "@/Types/state";
 import { useToast } from "@/Hooks/UseToast";
+import { useIsSuperAdmin } from "@/Hooks/useIsAdmin";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
@@ -115,9 +116,7 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	// noSsr: measured on the first render, or a phone would be sent away before the query answers
 	const phone = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
 	const signedIn = useSelector((state: RootState) => Boolean(state.auth.authToken));
-	const superadmin = useSelector(
-		(state: RootState) => state.auth.user?.role?.includes("superadmin") ?? false
-	);
+	const superadmin = useIsSuperAdmin();
 	const signIn = under(pathname, SIGN_IN);
 	const open = signIn || under(pathname, OPEN);
 	const me = useMe(Boolean(hosted && signedIn && !open));

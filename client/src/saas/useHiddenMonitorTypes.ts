@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { useGet } from "@/Hooks/UseApi";
+import { useIsSuperAdmin } from "@/Hooks/useIsAdmin";
 import { adminDashboardCardKeys } from "@/Types/Dashboard";
 import { useHosted } from "@/saas/beacon/api";
 
@@ -60,9 +61,7 @@ const OPERATOR_ONLY = [
 // before any upstream page renders: SaasRoutes waits for it.
 export const useHiddenSections = (): Set<string> => {
 	const hosted = useHosted();
-	const superadmin = useSelector(
-		(state: RootState) => state.auth.user?.role?.includes("superadmin") ?? false
-	);
+	const superadmin = useIsSuperAdmin();
 	return useMemo(
 		() =>
 			new Set(
