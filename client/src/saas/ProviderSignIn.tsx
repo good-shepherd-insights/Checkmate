@@ -13,15 +13,6 @@ import { Card } from "@/saas/beacon/ui";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import "@/saas/beacon/i18n";
 
-// The server's oidc.errors.ts names with a text of their own; any other failure gets the general one
-const KNOWN_ERRORS = [
-	"signInFailed",
-	"noCustomer",
-	"otherCustomer",
-	"emailInUse",
-	"emailUnverified",
-];
-
 // The token carries the user, as the password login's does, so no extra request is needed
 const userOf = (token: string): User => {
 	const payload = token.split(".")[1] ?? "";
@@ -44,7 +35,7 @@ const ID_TOKEN = "beacon.idToken";
  * the URL fragment.
  */
 export const ProviderSignIn = () => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const dispatch = useDispatch();
 	const navigate = useNavigate();
 	const [params] = useSearchParams();
@@ -98,7 +89,10 @@ export const ProviderSignIn = () => {
 					{t("saas.signIn.error.title")}
 				</Typography>
 				<Typography variant="subtitle1">
-					{t(`saas.signIn.error.${KNOWN_ERRORS.includes(error) ? error : "other"}`)}
+					{/* the server's oidc.errors.ts names that have a text of their own; any other failure gets the general one */}
+					{t(
+						`saas.signIn.error.${error !== "title" && i18n.exists(`saas.signIn.error.${error}`) ? error : "other"}`
+					)}
 				</Typography>
 				<Box>
 					<Button

@@ -30,5 +30,6 @@ client/src/Pages/StatusPage/Create/index.tsx
 client/src/Components/design-elements/Table.tsx
 server/src/api/middleware/handleErrors.ts
 client/src/Hooks/UseApi.ts
+server/test/unit/saas/oidcService.test.ts
 .github/saas-upstream-allowlist.txt
 .github/workflows/check-saas-footprint.yml

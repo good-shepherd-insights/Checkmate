@@ -30,7 +30,7 @@ const signedByConnect = (secret: string, header: string | undefined, body: strin
 };
 const linkSiteBody = z.object({
 	externalId: z.string().min(1).max(200),
-	hostname: z.string().min(1).max(253),
+	hostname: hostParam.shape.hostname,
 	monitorId: z.string().optional(),
 	pagespeedMonitorId: z.string().optional(),
 	userId: z.string().optional(), // the Checkmate user whose email gets the down alert: given, any missing monitor is turned on

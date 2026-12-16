@@ -10,7 +10,6 @@ import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
 
 const NONCE_COOKIE = "checkmate_google";
 const callbackQuery = z.object({ state: z.string(), code: z.string().optional(), error: z.string().optional() });
-const startQuery = z.object({ hostname: z.string().min(1).max(253) });
 const pagesBody = z.object({ paths: z.array(z.string().startsWith("/").max(2048)).max(500) });
 
 // Google Search Console's routes; the work is in google.service.ts
@@ -27,7 +26,7 @@ export const createGoogle = (
 
 	// Where to send the browser to connect Google; it comes back to the callback, then to the site's Google page
 	router.get("/start", requireAdmin, async (req, res) => {
-		const hostname = await sites.ownedHostname(startQuery.parse(req.query).hostname);
+		const hostname = await sites.ownedHostname(hostParam.parse(req.query).hostname);
 		const { redirectUri } = google.required();
 		// The nonce ties the state to this browser, so a consent link sent to someone else cannot connect their Google to this team
 		const nonce = randomBytes(32).toString("base64url");
