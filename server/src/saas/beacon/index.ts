@@ -15,6 +15,8 @@ import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
+import { MonitorModel } from "@/domain/monitors/monitor.model.js";
+import { monitorErrors } from "@/domain/monitors/monitor.errors.js";
 
 const webhookBody = z.object({ session: z.object({ id: z.string().min(1).max(64) }) });
 // connect's header is "t=<unix seconds>,v1=<hex HMAC-SHA256 of `${t}.${body}`>"; one older than 5 minutes is a replay
@@ -78,6 +80,10 @@ export const mountBeacon = (
 			throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });
 		if (userId && !(known && (await runAsSystem(() => services.usersRepository.findIdInTeam(userId, known.teamId)))))
 			throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
+		for (const id of [monitorId, pagespeedMonitorId])
+			// the guard scopes exists() to the customer's team
+			if (id && !(known && (await runAsTeam(known.teamId, () => MonitorModel.exists({ _id: id })))))
+				throw new AppError(monitorErrors.notFound, { message: `No monitor ${id} in the customer's team`, service: "beaconOperator" });
 		const customer = known ?? (await runAsSystem(() => customers.findOrCreate(externalId)));
 		const site = await runAsSystem(() =>
 			SiteModel.findOneAndUpdate(
