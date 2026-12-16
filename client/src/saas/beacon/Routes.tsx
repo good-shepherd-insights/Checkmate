@@ -21,6 +21,7 @@ import { More } from "@/saas/beacon/pages/More";
 import { Overview } from "@/saas/beacon/pages/Overview";
 import { PageSpeed } from "@/saas/beacon/pages/PageSpeed";
 import { Pages } from "@/saas/beacon/pages/Pages";
+import { Profile } from "@/saas/beacon/pages/Profile";
 import { RefreshRules } from "@/saas/beacon/pages/RefreshRules";
 import { RemoveWebsite } from "@/saas/beacon/pages/RemoveWebsite";
 import { Settings } from "@/saas/beacon/pages/Settings";
@@ -198,6 +199,10 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 						<Route
 							path="clients/add"
 							element={agency(<AddClient />)}
+						/>
+						<Route
+							path="profile"
+							element={<Profile />}
 						/>
 					</Route>
 					<Route

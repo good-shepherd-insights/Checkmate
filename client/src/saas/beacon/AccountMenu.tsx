@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
+import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Avatar from "@mui/material/Avatar";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -35,6 +36,13 @@ export const AccountMenu = () => {
 				transformOrigin={{ vertical: "top", horizontal: "right" }}
 			>
 				<MenuItem disabled>{user?.email}</MenuItem>
+				<MenuItem
+					component={RouterLink}
+					to="/beacon/profile"
+					onClick={() => setAnchor(null)}
+				>
+					{t("saas.beacon.nav.profile")}
+				</MenuItem>
 				<MenuItem onClick={signOut}>{t("saas.beacon.nav.signOut")}</MenuItem>
 			</Menu>
 		</>

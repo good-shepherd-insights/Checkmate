@@ -74,20 +74,21 @@ const notHosted = (err: unknown) => isAxiosError(err) && err.response?.status ==
 
 /** Beacon sign-in: hosted is null until known, then whether hosted mode is on. Retries until the server answers. */
 export const useSignInStatus = () => {
-	const { data, error } = useGet<{ enabled: boolean; logoutUrl: string | null }>(
-		"/auth/oidc",
-		undefined,
-		{
-			shouldRetryOnError: true, // the app turns retries off
-			dedupingInterval: 0, // or a retry inside the app's 5 s window gets the old failure back
-			onErrorRetry: (err, _key, _config, revalidate, opts) => {
-				if (!notHosted(err)) setTimeout(() => revalidate(opts), 2000);
-			},
-		}
-	);
+	const { data, error } = useGet<{
+		enabled: boolean;
+		logoutUrl: string | null;
+		passwordUrl: string | null;
+	}>("/auth/oidc", undefined, {
+		shouldRetryOnError: true, // the app turns retries off
+		dedupingInterval: 0, // or a retry inside the app's 5 s window gets the old failure back
+		onErrorRetry: (err, _key, _config, revalidate, opts) => {
+			if (!notHosted(err)) setTimeout(() => revalidate(opts), 2000);
+		},
+	});
 	return {
 		hosted: data ? data.enabled : notHosted(error) ? false : null,
 		logoutUrl: data?.logoutUrl ?? null,
+		passwordUrl: data?.passwordUrl ?? null,
 	};
 };
 export const useHosted = () => useSignInStatus().hosted;

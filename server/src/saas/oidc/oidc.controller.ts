@@ -31,7 +31,9 @@ class OidcController implements IOidcController {
 
 	status: Handler = async (_req, res) => {
 		const logoutUrl = await this.oidcService.logoutUrl();
-		res.json({ success: true, msg: "Sign-in options retrieved successfully", data: { enabled: this.oidcConfig !== null, logoutUrl } });
+		// shortcut: Zitadel's login v2 at its default path on the issuer; a login served elsewhere needs its own setting
+		const passwordUrl = this.oidcConfig ? new URL("/ui/v2/login/password/change", this.oidcConfig.issuer).href : null;
+		res.json({ success: true, msg: "Sign-in options retrieved successfully", data: { enabled: this.oidcConfig !== null, logoutUrl, passwordUrl } });
 	};
 
 	start: Handler = async (_req, res) => {
