@@ -31,12 +31,42 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 	const projectId = () => config?.projectId ?? "";
 
 	/**
+	 * Invited again: someone in this organization whose invite lapsed (codes last 72h by default) gets a new code. Zitadel's
+	 * CreateInviteCode replaces the old code and refuses a person who already has a password, passkey or Google link
+	 * (Errors.User.AlreadyInitialised), so it never reaches an active account. Null when there is no such person.
+	 */
+	const inviteAgain = async (orgId: string, email: string): Promise<string | null> => {
+		const found = await call<{ result?: { userId: string }[] }>("/v2/users", {
+			queries: [
+				{
+					andQuery: {
+						queries: [
+							{ emailQuery: { emailAddress: email, method: "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE" } },
+							{ organizationIdQuery: { organizationId: orgId } },
+						],
+					},
+				},
+			],
+		});
+		const userId = found.result?.[0]?.userId;
+		if (!userId) return null;
+		return call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } }).then(
+			() => userId,
+			(error: unknown) => {
+				// AlreadyInitialised is FAILED_PRECONDITION, a 400 (zitadel.com/docs/apis/statuscodes); any other failure is passed on
+				if (answeredStatus(error) !== 400) throw error;
+				return null;
+			}
+		);
+	};
+
+	/**
 	 * A person in an organization; admin gets the Checkmate admin role. Invited, Zitadel emails them to set up their
 	 * sign-in; signing up with their own password, it emails a code that verifies their address; signing up with Google,
 	 * the Google account is linked and the address is taken as verified (the login only sends one Google verified).
 	 */
 	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string, signIn?: SignIn) => {
-		const { userId } = await call<{ userId: string }>("/v2/users/human", {
+		const created = await call<{ userId: string }>("/v2/users/human", {
 			organization: { orgId },
 			profile: { givenName: person.firstName, familyName: person.lastName },
 			...(!signIn
@@ -46,8 +76,16 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 					: { email: { email: person.email, isVerified: true }, idpLinks: [signIn.idpLink] }),
 		}).catch((error: unknown) => {
 			// usernames are the email and unique in the instance: a 409 is an email that already has an account
-			throw answeredStatus(error) === 409 ? new AppError(saasErrors.emailTaken, { service: "zitadel" }) : error;
+			if (answeredStatus(error) === 409) return null;
+			throw error;
 		});
+		// that account is left as it is: only an invite whose code lapsed is sent again
+		if (!created) {
+			const again = signIn ? null : await inviteAgain(orgId, person.email);
+			if (!again) throw new AppError(saasErrors.emailTaken, { service: "zitadel" });
+			return again;
+		}
+		const { userId } = created;
 		try {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
 			if (!signIn) await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
