@@ -68,7 +68,7 @@ const OwnSite = () => {
 
 // No dashboard until connect has made the team's first website: every page is the welcome, which opens connect
 const SiteGate = () => {
-	const { pathname } = useLocation();
+	const pathname = useLocation().pathname.toLowerCase(); // routes match any case, so the checks here do too
 	const { data: me, error: meError } = useMe();
 	const { data: sites, error } = useSites();
 	if (!me || !sites) return meError || error ? <LoadFailed /> : null;
@@ -107,7 +107,7 @@ const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
  */
 export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const hosted = useHosted();
-	const { pathname } = useLocation();
+	const pathname = useLocation().pathname.toLowerCase(); // routes match any case, so the checks here do too
 	// a new page opens at its top, Beacon's and Checkmate's alike, not at the last page's scroll
 	useEffect(() => {
 		if (hosted) window.scrollTo(0, 0);

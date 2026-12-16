@@ -29,7 +29,7 @@ export const createBrandShell = (frontendPath: string, clientHost: string, statu
 		);
 	};
 	return async (req, res, next) => {
-		if ((req.method !== "GET" && req.method !== "HEAD") || req.path.startsWith("/api") || path.extname(req.path)) return next();
+		if ((req.method !== "GET" && req.method !== "HEAD") || /^\/api(\/|$)/i.test(req.path) || path.extname(req.path)) return next();
 		shell ??= load();
 		if (!shell) return next();
 		const title = escapeHtml((await companyOf(req.path, req.hostname)) ?? "Beacon");
