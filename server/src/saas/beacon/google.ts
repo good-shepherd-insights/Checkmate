@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import * as client from "openid-client";
 import { Schema, model, type Types } from "mongoose";
@@ -17,6 +18,7 @@ const GSC_URL = "https://www.googleapis.com/webmasters/v3";
 const INSPECT_URL = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
 const TIMEOUT_MS = 60_000; // URL inspection takes seconds; a slow search query tens of seconds
 const STATE_TTL_MS = 10 * 60_000;
+const NONCE_COOKIE = "checkmate_google";
 const SEARCH_DAYS = 28;
 const TOP_SEARCHES = 10;
 const INSPECT_CONCURRENCY = 4;
@@ -40,7 +42,7 @@ const GoogleModel = model<GoogleDocument>(
 	)
 );
 
-const stateBody = z.object({ teamId: z.string(), userId: z.string(), hostname: z.string(), exp: z.number() });
+const stateBody = z.object({ teamId: z.string(), userId: z.string(), hostname: z.string(), nonce: z.string(), exp: z.number() });
 const callbackQuery = z.object({ state: z.string(), code: z.string().optional(), error: z.string().optional() });
 const startQuery = z.object({ hostname: z.string().min(1).max(253) });
 
@@ -152,9 +154,21 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	// Where to send the browser to connect Google; it comes back to the callback, then to the site's Google page
 	router.get("/start", requireAdmin, async (req, res) => {
 		const hostname = await ownedHostname(startQuery.parse(req.query).hostname);
-		const state = crypto.encrypt(JSON.stringify({ teamId: teamOf(req), userId: String(req.user?.id), hostname, exp: Date.now() + STATE_TTL_MS }));
+		const { redirectUri } = required();
+		// The nonce ties the state to this browser, so a consent link sent to someone else cannot connect their Google to this team
+		const nonce = randomBytes(32).toString("base64url");
+		res.cookie(NONCE_COOKIE, nonce, {
+			httpOnly: true,
+			sameSite: "lax", // sent on Google's top-level redirect back
+			secure: redirectUri.startsWith("https://"),
+			path: new URL(redirectUri).pathname,
+			maxAge: STATE_TTL_MS,
+		});
+		const state = crypto.encrypt(
+			JSON.stringify({ teamId: teamOf(req), userId: String(req.user?.id), hostname, nonce, exp: Date.now() + STATE_TTL_MS })
+		);
 		const url = client.buildAuthorizationUrl(await oauth(), {
-			redirect_uri: required().redirectUri,
+			redirect_uri: redirectUri,
 			scope: SCOPES,
 			access_type: "offline",
 			prompt: "consent", // a refresh token every time, also when connecting again
@@ -223,14 +237,19 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 		const back = (hostname: string | null, outcome: string) =>
 			res.redirect(`${services.settingsService.getSettings().clientHost}/beacon/${hostname ? `${hostname}/google` : ""}?google=${outcome}`);
 		const { state, code, error } = callbackQuery.parse(req.query);
+		const cookie: unknown = req.cookies?.[NONCE_COOKIE];
+		if (config) res.clearCookie(NONCE_COOKIE, { path: new URL(config.redirectUri).pathname });
 		let parsed: z.infer<typeof stateBody>;
 		try {
 			parsed = stateBody.parse(JSON.parse(crypto.decrypt(state)));
 		} catch {
 			return back(null, "failed");
 		}
+		const sent = Buffer.from(typeof cookie === "string" ? cookie : "");
+		const expected = Buffer.from(parsed.nonce);
+		if (sent.length !== expected.length || !timingSafeEqual(sent, expected)) return back(parsed.hostname, "failed");
 		if (parsed.exp < Date.now() || error || !code) return back(parsed.hostname, error === "access_denied" ? "cancelled" : "failed");
-		// openid-client checks the id token's signature and audience; the state was checked by decrypting it above
+		// openid-client checks the id token's signature and audience; the state was checked by decrypting it and matching its nonce above
 		const currentUrl = new URL(required().redirectUri);
 		currentUrl.search = req.originalUrl.split("?")[1] ?? "";
 		const tokens = await oauth()
