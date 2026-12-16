@@ -11,7 +11,7 @@ import type { User } from "@/Types/User";
 import { useSignInStatus } from "@/saas/beacon/api";
 import { Card } from "@/saas/beacon/ui";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import "@/saas/i18n";
+import "@/saas/beacon/i18n";
 
 const KNOWN_ERRORS = ["401", "403", "409"];
 
