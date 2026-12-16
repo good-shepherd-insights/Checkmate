@@ -8,6 +8,7 @@ import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
 import type { ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
+import { saasConfig } from "@/saas/config.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
@@ -16,16 +17,15 @@ import { MS_PER_HOUR } from "@/utils/time.js";
 
 const SERVICE_NAME = "beaconAgency";
 const CRAWLER_DAYS = 30;
-const INVITES_PER_HOUR = 20;
 
 // An agency user working in a client's team carries their own team as homeTeamId; everyone else works in their own
 type SessionUser = NonNullable<Request["user"]> & { homeTeamId?: string };
 const homeTeamOf = (req: Request) => String((req.user as SessionUser).homeTeamId ?? req.user?.teamId);
 
-// Adding a client or a member tells whether an email already has an account at Zitadel: few a team, so it can't be a lookup
+// Adding a client or a member tells whether an email already has an account at Zitadel: only a few per team an hour, so it can't serve as a lookup
 const inviteLimiter = rateLimit({
 	windowMs: MS_PER_HOUR,
-	limit: INVITES_PER_HOUR,
+	limit: () => saasConfig.teamInvitesPerHour,
 	standardHeaders: true,
 	legacyHeaders: false,
 	keyGenerator: (req) => `invite:${homeTeamOf(req)}`,

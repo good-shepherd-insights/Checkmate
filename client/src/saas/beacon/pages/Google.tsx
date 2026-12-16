@@ -43,7 +43,7 @@ export const Google = () => {
 	const { get } = useLazyGet<{ url: string }>();
 	const { deleteFn } = useDelete();
 	const connect = async () => {
-		// with credentials, so a cross-origin API still stores the cookie that binds the callback to this browser
+		// with credentials, so an API on another origin of the same site still stores the cookie that binds the callback to this browser
 		const res = await get(`/saas/google/start?hostname=${encodeURIComponent(hostname)}`, {
 			withCredentials: true,
 		});

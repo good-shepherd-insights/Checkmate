@@ -29,13 +29,13 @@ export interface IOidcService {
 	logoutUrl(): Promise<string | null>;
 }
 
-// An object claim maps each role to the orgs it was granted in, e.g. Zitadel's { admin: { "<orgId>": "<domain>" } }; it counts only in the customer's org
+// An object claim maps each role to the orgs it was granted in, e.g. Zitadel's { admin: { "<orgId>": "<domain>" } }: there it counts only in the customer's org
 const hasRole = (claim: unknown, role: string, customer: string): boolean => {
 	if (typeof claim === "string") return claim === role;
 	if (Array.isArray(claim)) return claim.includes(role);
 	if (typeof claim !== "object" || claim === null) return false;
 	const orgs: unknown = (claim as Record<string, unknown>)[role];
-	return typeof orgs === "object" && orgs !== null && customer in orgs;
+	return typeof orgs === "object" && orgs !== null && Object.hasOwn(orgs, customer);
 };
 
 export class OidcService implements IOidcService {

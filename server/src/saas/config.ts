@@ -6,6 +6,8 @@ const saasEnvSchema = z
 		SAAS_ENABLED: booleanCoercion.default(false),
 		// Requests a minute for all of one team's users and API keys together
 		TEAM_API_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(1200),
+		// Clients and members one team may invite an hour: each tells whether an email has an account at Zitadel
+		TEAM_INVITES_PER_HOUR: z.coerce.number().int().positive().default(20),
 		// Bearer token for the operator API (billing sets paid monitor types with it); the API is off without one
 		SAAS_OPERATOR_TOKEN: z.string().min(32, "SAAS_OPERATOR_TOKEN must be at least 32 characters").optional(),
 		// Sign in with an OpenID Connect provider (Beacon); on when OIDC_ISSUER is set
@@ -30,6 +32,7 @@ const saasEnvSchema = z
 		ZITADEL_API_URL: z.url("ZITADEL_API_URL must be a valid URL").optional(),
 		ZITADEL_API_TOKEN: z.string().optional(),
 		ZITADEL_PROJECT_ID: z.string().optional(),
+		ZITADEL_ORG_NAME_CACHE_SECONDS: z.coerce.number().int().min(0).default(300), // how long an organization's name is reused
 		// Google Search Console, read only: an OAuth client with GOOGLE_REDIRECT_URI (…/api/v1/saas/google/callback) registered on it
 		GOOGLE_CLIENT_ID: z.string().optional(),
 		GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -45,12 +48,18 @@ export const parseSaasConfig = (env: Record<string, string | undefined>) => {
 	return {
 		enabled: parsed.SAAS_ENABLED,
 		teamApiLimitPerMinute: parsed.TEAM_API_LIMIT_PER_MINUTE,
+		teamInvitesPerHour: parsed.TEAM_INVITES_PER_HOUR,
 		beacon: parsed.BEACON_API_URL && parsed.BEACON_API_TOKEN ? { url: parsed.BEACON_API_URL, token: parsed.BEACON_API_TOKEN } : null,
 		connect: parsed.CONNECT_API_KEY ? { url: parsed.CONNECT_API_URL, apiKey: parsed.CONNECT_API_KEY } : null,
 		cloudflareDnsToken: parsed.CLOUDFLARE_DNS_TOKEN ?? null,
 		zitadel:
 			parsed.ZITADEL_API_URL && parsed.ZITADEL_API_TOKEN && parsed.ZITADEL_PROJECT_ID
-				? { url: parsed.ZITADEL_API_URL, token: parsed.ZITADEL_API_TOKEN, projectId: parsed.ZITADEL_PROJECT_ID }
+				? {
+						url: parsed.ZITADEL_API_URL,
+						token: parsed.ZITADEL_API_TOKEN,
+						projectId: parsed.ZITADEL_PROJECT_ID,
+						orgNameCacheMs: parsed.ZITADEL_ORG_NAME_CACHE_SECONDS * 1000,
+					}
 				: null,
 		google:
 			parsed.GOOGLE_CLIENT_ID && parsed.GOOGLE_CLIENT_SECRET && parsed.GOOGLE_REDIRECT_URI

@@ -35,6 +35,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | ------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SAAS_ENABLED`                  | No                 | `true` turns hosted mode on (default `false`)                                                                                                                        |
 | `TEAM_API_LIMIT_PER_MINUTE`     | No                 | Requests a minute for all of one team's users and API keys together (default `1200`). Counted per API process                                                        |
+| `TEAM_INVITES_PER_HOUR`         | No                 | Clients and members one team may invite an hour (default `20`): each answer tells whether an email has an account. Counted per API process                           |
 | `SAAS_OPERATOR_TOKEN`           | No                 | Bearer token for the operator API, at least 32 characters. The API is off without it                                                                                 |
 | `OIDC_ISSUER`                   | No                 | The provider's issuer URL. Turns on sign-in with the provider                                                                                                        |
 | `OIDC_CLIENT_ID`                | With `OIDC_ISSUER` | Client ID registered at the provider                                                                                                                                 |
@@ -46,6 +47,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `OIDC_OPERATOR_SUBJECTS`        | No                 | Provider user ids (`sub`), comma separated, that sign in as the operator (the superadmin account). Only this list grants it, never the provider                      |
 | `OIDC_POST_LOGOUT_REDIRECT_URI` | No                 | Where the provider sends the browser after logout, such as its own "signed out" page. Must be registered on the provider app. Default `<CLIENT_HOST>/login`          |
 | `OIDC_SCOPES`                   | No                 | Default `openid email profile`. Zitadel adds the organization claim only for `urn:zitadel:iam:user:resourceowner`, and roles for `urn:zitadel:iam:org:project:roles` |
+| `ZITADEL_ORG_NAME_CACHE_SECONDS`| No                 | How long an organization's name from Zitadel is reused (default `300`); a rename shows within it                                                                     |
 
 Set `TOKEN_TTL=1h` in hosted mode, so access ends within an hour of someone being removed at the provider.
 

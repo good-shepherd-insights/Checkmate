@@ -4,7 +4,6 @@ import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
 const ADMIN_ROLE = "admin";
-const ORG_NAME_TTL_MS = 5 * 60_000;
 
 export type Member = { userId: string; name: string; email: string; admin: boolean };
 // A person as they typed themselves in: Zitadel requires both names, and none is ever made up
@@ -45,8 +44,8 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 		return userId;
 	};
 
-	// shortcut: per process and never evicted (one entry per customer); a rename shows within ORG_NAME_TTL_MS
-	const orgNames = new Map<string, { name: string | null; until: number }>();
+	// shortcut: per process; a rename shows within orgNameCacheMs
+	const orgNames = new Map<string, { name: string; until: number }>();
 
 	return {
 		orgName: async (orgId: string) => {
@@ -54,7 +53,10 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 			if (cached && cached.until > Date.now()) return cached.name;
 			const found = await call<{ result?: { name: string }[] }>("/v2/organizations/_search", { queries: [{ idQuery: { id: orgId } }] });
 			const name = found.result?.[0]?.name ?? null;
-			orgNames.set(orgId, { name, until: Date.now() + ORG_NAME_TTL_MS });
+			const now = Date.now();
+			for (const [id, entry] of orgNames) if (entry.until <= now) orgNames.delete(id); // only live entries are kept
+			// not found is not kept: a just-made organization may not be searchable yet
+			if (name !== null) orgNames.set(orgId, { name, until: now + (config?.orgNameCacheMs ?? 0) });
 			return name;
 		},
 
