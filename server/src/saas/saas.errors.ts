@@ -9,7 +9,11 @@ export const saasErrors = {
 	badSignature: { status: 401, description: "Invalid signature" },
 	siteNotFound: { status: 404, description: "Website not found" },
 	siteTaken: { status: 409, description: "This website is already on another Beacon account." },
-	sitePart: { status: 409, description: "This belongs to a website on Beacon. Remove the website to remove it." },
+	// the toast every monitor and notification screen shows (UseApi toasts the server's msg), for a delete or an edit alike
+	sitePart: {
+		status: 409,
+		description: "This is part of your website on Beacon, so it can't be changed or deleted on its own. Remove the website instead.",
+	},
 	siteMonitorSet: { status: 409, description: "This website already has a different monitor of that kind" },
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist
 	clientNotFound: { status: 404, description: "Client not found" },
