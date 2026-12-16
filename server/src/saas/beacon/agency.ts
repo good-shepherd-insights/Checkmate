@@ -32,7 +32,7 @@ export const createAgency = (
 	customers: CustomersRepository,
 	zitadel: ZitadelClient,
 	beacon: BeaconClient,
-	services: Pick<ApiServices, "monitorService" | "settingsService" | "userService" | "logger">
+	services: Pick<ApiServices, "monitorService" | "settingsService" | "logger">
 ) => {
 	const home = (req: Request): Promise<Customer | null> => runAsSystem(() => customers.findByTeam(homeTeamOf(req)));
 	const isAgency = async (req: Request) => (await home(req))?.enabledFeatures.includes("agency") ?? false;
@@ -120,9 +120,10 @@ export const createAgency = (
 			const allowed = own?.enabledFeatures.includes("agency") && target?.agencyExternalId === own.externalId;
 			if (!allowed) throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
 		}
-		const { iat: _iat, exp: _exp, homeTeamId: _home, ...user } = req.user as SessionUser & { iat?: number; exp?: number };
+		const { iat: _iat, homeTeamId: _home, ...user } = req.user as SessionUser & { iat?: number; exp?: number };
 		const payload = teamId === homeTeamId ? { ...user, teamId } : { ...user, teamId, homeTeamId };
-		const token = services.userService.issueToken(payload, services.settingsService.getSettings());
+		// keeps the sign-in's exp: a switch never extends a session, so removal at the provider ends it within TOKEN_TTL
+		const token = jwt.sign(payload, services.settingsService.getSettings().jwtSecret);
 		send(res, { token, user: jwt.decode(token) });
 	});
 
