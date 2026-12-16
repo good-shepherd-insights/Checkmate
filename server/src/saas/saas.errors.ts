@@ -21,5 +21,6 @@ export const saasErrors = {
 	googleNoProperty: { status: 404, description: "This Google account has no Search Console property for the website" },
 	upstreamFailed: { status: 502, description: "A service Beacon relies on did not answer" },
 	customDomainOff: { status: 403, description: "Custom domains for status pages are not available yet" },
+	historyKept: { status: 403, description: "Check history is kept on Beacon and can't be cleared" },
 	retentionConfirm: { status: 409, description: "Shorter retention deletes older history for every customer. Send it again with ?confirm=retention" },
 } satisfies Record<string, ErrorDefinition>;

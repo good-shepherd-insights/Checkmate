@@ -103,6 +103,10 @@ export const saas = {
 			const shorter = (["checkTTL", "rollupTTL"] as const).some((key) => typeof body[key] === "number" && body[key] < now[key]);
 			next(shorter && req.query.confirm !== "retention" ? new AppError(saasErrors.retentionConfirm, { service: "settings" }) : undefined);
 		});
+		// Clearing check history deletes a team's records at once: customers and agencies can't, only the operator
+		app.delete(["/api/v1/checks/team", "/api/v1/checks/:monitorId"], auth.jwt, (req, _res, next) =>
+			next(req.user?.role?.includes("superadmin") ? undefined : new AppError(saasErrors.historyKept, { service: "checks" }))
+		);
 		// upstream invites end at that same register page: people join through the provider (Team, Clients), never a Checkmate invite
 		app.use("/api/v1/invite", signInGuard.register);
 		app.use(
