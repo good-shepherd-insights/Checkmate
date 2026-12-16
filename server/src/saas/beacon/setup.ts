@@ -161,7 +161,7 @@ export const createSetup = (
 				const hostname = session.domain;
 				const teamId = String(opened.teamId);
 				const userId = String(opened.userId);
-				await runAsTeam(
+				const linked = await runAsTeam(
 					teamId,
 					async () => {
 						// unique hostname: one owner per website; another team's domain can't change on a retry, so connect is told it's done
@@ -174,7 +174,7 @@ export const createSetup = (
 							if ((error as { code?: number }).code === 11000) return null;
 							throw error;
 						});
-						if (!site) return;
+						if (!site) return false;
 						try {
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
 							await provision(site, teamId, userId);
@@ -184,10 +184,13 @@ export const createSetup = (
 							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
 							throw error; // non-2xx: connect sends domain.live again later
 						}
+						return true;
 					},
 					userId
 				);
-				await runAsSystem(() => ConnectSessionModel.deleteOne({ _id: sessionId }));
+				if (linked) await runAsSystem(() => ConnectSessionModel.deleteOne({ _id: sessionId }));
+				// another team owns the hostname: the session keeps it, so this team is told (GET /me) until it expires
+				else await runAsSystem(() => ConnectSessionModel.updateOne({ _id: sessionId }, { $set: { taken: hostname } }));
 				return true;
 			} finally {
 				running.delete(sessionId);

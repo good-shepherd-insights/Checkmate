@@ -5,7 +5,7 @@ import rateLimit from "express-rate-limit";
 import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { ApiServices } from "@/config/services.api.js";
 import type { CrawlerReports } from "@/saas/beacon/beacon.client.js";
-import { SiteModel } from "@/saas/beacon/site.model.js";
+import { ConnectSessionModel, SiteModel } from "@/saas/beacon/site.model.js";
 import type { Person, SignIn, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
@@ -152,6 +152,7 @@ export const createAgency = (
 			name: own ? await zitadel.orgName(own.externalId) : null,
 			agency: agencyOf(own),
 			client: viewing ? { teamId: viewing.teamId, name: await zitadel.orgName(viewing.externalId) } : null,
+			taken: await ConnectSessionModel.distinct("taken"), // the guard keeps it to the team in view
 		});
 	});
 

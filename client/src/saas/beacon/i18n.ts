@@ -267,6 +267,7 @@ i18n.addResourceBundle(
 				},
 				add: {
 					askAdmin: "Ask an admin on your account to add a website.",
+					taken: "This website is already on another Beacon account: {{hostname}}",
 				},
 				loadFailed: "This didn't load. Reload the page to try again.",
 				failed: "That didn't work. Try again in a moment.",

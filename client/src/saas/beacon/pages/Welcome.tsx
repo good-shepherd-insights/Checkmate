@@ -7,6 +7,7 @@ import Typography from "@mui/material/Typography";
 import { TextField } from "@/Components/inputs";
 import { useAddWebsite } from "@/saas/beacon/api";
 import { Narrow, Step } from "@/saas/beacon/ui";
+import { Taken } from "@/saas/beacon/pages/Websites";
 import { LAYOUT } from "@/Utils/Theme/constants";
 
 // A customer with no website yet: one box for their domain, which connect opens with, and what happens after it
@@ -21,6 +22,7 @@ export const Welcome = () => {
 	return (
 		<Narrow title={t("saas.beacon.welcome.title")}>
 			<Typography variant="subtitle1">{t("saas.beacon.welcome.lead")}</Typography>
+			<Taken />
 			<Stack
 				component="form"
 				onSubmit={connect}

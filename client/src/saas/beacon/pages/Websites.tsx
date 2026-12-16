@@ -2,14 +2,22 @@ import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import type { Tone } from "@/saas/beacon/status";
-import { useSites, type Site } from "@/saas/beacon/api";
+import { useMe, useSites, type Site } from "@/saas/beacon/api";
 import { DataTable } from "@/Components/design-elements";
-import { Card, Chip, PageHead } from "@/saas/beacon/ui";
+import { Card, Chip, Note, PageHead } from "@/saas/beacon/ui";
 
 const STATE: Record<Site["state"], { key: string; tone: Tone }> = {
 	live: { key: "ready", tone: "up" },
 	connecting: { key: "settingUp", tone: "quiet" },
 	failed: { key: "failed", tone: "attention" },
+};
+
+// Websites connect proved but another account already has; nothing was added for them
+export const Taken = () => {
+	const { t } = useTranslation();
+	return useMe().data?.taken.map((hostname) => (
+		<Note key={hostname}>{t("saas.beacon.add.taken", { hostname })}</Note>
+	));
 };
 
 // Every website on the account, and how far each one's setup has got
@@ -22,6 +30,7 @@ export const Websites = () => {
 				title={t("saas.beacon.websites.title")}
 				sub={t("saas.beacon.websites.lead")}
 			/>
+			<Taken />
 			<Card
 				scroll
 				title={t("saas.beacon.websites.count", { count: sites.length })}

@@ -32,6 +32,7 @@ type Me = {
 	name: string | null;
 	agency: boolean;
 	client: { teamId: string; name: string | null } | null;
+	taken: string[]; // websites the team tried to add that another account has
 };
 type CrawlerKind = "search" | "ai" | "social" | "tool" | "other";
 export type CrawlerRow = {

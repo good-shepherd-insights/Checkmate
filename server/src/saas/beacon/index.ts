@@ -50,7 +50,7 @@ export const mountBeacon = (
 ) => {
 	const beacon = createBeaconClient(config.beacon);
 	const zitadel = createZitadelClient(config.zitadel, services.logger);
-	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon`);
+	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon/websites`);
 	const crawlers = createCrawlerReports(beacon);
 	const agency = createAgency(customers, zitadel, crawlers, services);
 
