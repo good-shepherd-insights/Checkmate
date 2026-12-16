@@ -14,7 +14,13 @@ import { LAYOUT } from "@/Utils/Theme/constants";
 import "@/saas/beacon/i18n";
 
 // The server's oidc.errors.ts names with a text of their own; any other failure gets the general one
-const KNOWN_ERRORS = ["signInFailed", "noCustomer", "otherCustomer", "emailInUse"];
+const KNOWN_ERRORS = [
+	"signInFailed",
+	"noCustomer",
+	"otherCustomer",
+	"emailInUse",
+	"emailUnverified",
+];
 
 // The token carries the user, as the password login's does, so no extra request is needed
 const userOf = (token: string): User => {

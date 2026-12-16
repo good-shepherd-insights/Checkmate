@@ -170,8 +170,12 @@ export class OidcService implements IOidcService {
 			client.fetchUserInfo(await this.config(), accessToken, claims.sub).catch((error: unknown) => {
 				throw new AppError(oidcErrors.signInFailed, { message: "The provider's user info failed", service: SERVICE_NAME, details: { error } });
 			});
-		const person = read(claims) ?? read(await userInfo());
+		// the email's verified flag comes with the email: from the ID token, or else from the user info
+		const from: Record<string, unknown> = read(claims) ? claims : await userInfo();
+		const person = read(from);
 		if (!person) throw new AppError(oidcErrors.signInFailed, { message: "The provider sent no email or name", service: SERVICE_NAME });
+		// an address the provider never confirmed could be anyone's: here it would hold that person's email (emailInUse at their sign-in)
+		if (from.email_verified !== true) throw new AppError(oidcErrors.emailUnverified, { service: SERVICE_NAME });
 		return person;
 	};
 

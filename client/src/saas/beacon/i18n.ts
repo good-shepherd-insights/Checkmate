@@ -416,6 +416,8 @@ i18n.addResourceBundle(
 						"This Beacon account already belongs to another customer. Sign out and use your account for this one.",
 					emailInUse:
 						"This email is already used by another account. Ask your Beacon admin for help.",
+					emailUnverified:
+						"Your email address isn't confirmed yet. Sign in to Beacon again and enter the code we emailed you.",
 					other: "Something went wrong on our side. Try again in a moment.",
 				},
 			},
