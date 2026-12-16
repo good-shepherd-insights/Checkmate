@@ -54,11 +54,14 @@ export const RefreshRules = () => {
 	const { patch, loading } = usePatch();
 	const [hours, setHours] = useState(DEFAULT_HOURS);
 	const [rules, setRules] = useState<Rule[]>([]);
+	const [loaded, setLoaded] = useState(false);
+	// copied once: a later reload of the site (the network coming back) must not wipe edits not yet saved
 	useEffect(() => {
-		if (!site?.recache) return;
+		if (!site?.recache || loaded) return;
 		setHours(site.recache.hours);
 		setRules(site.recache.rules);
-	}, [site]);
+		setLoaded(true);
+	}, [site, loaded]);
 	const change = (i: number, rule: Partial<Rule>) =>
 		setRules(rules.map((r, j) => (i === j ? { ...r, ...rule } : r)));
 	const save = async () => {
