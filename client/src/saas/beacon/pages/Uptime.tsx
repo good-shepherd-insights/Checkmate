@@ -1,6 +1,5 @@
 import { DataTable } from "@/Components/design-elements";
 import { useState } from "react";
-import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
@@ -10,7 +9,7 @@ import { LAYOUT } from "@/Utils/Theme/constants";
 import { formatNumber, formatPercentage } from "@/Utils/FormatUtils";
 import { formatDuration, formatMs } from "@/Utils/TimeUtils";
 import { useFormatDate } from "@/Hooks/useFormatDate";
-import { useIncidents, useMonitor, useSites } from "@/saas/beacon/api";
+import { useIncidents, useMonitor, useSite } from "@/saas/beacon/api";
 import {
 	Card,
 	Grid,
@@ -29,9 +28,8 @@ export const Uptime = () => {
 	const { t } = useTranslation();
 	const theme = useTheme();
 	const formatDate = useFormatDate();
-	const { hostname = "" } = useParams();
+	const { site } = useSite();
 	const [range, setRange] = useState<Range>(RANGES[1]);
-	const site = useSites().data?.find((s) => s.hostname === hostname);
 	const { data: details } = useMonitor(site?.monitorId, range);
 	const { data: incidents } = useIncidents(site?.monitorId, range);
 	const data = details?.monitorData;
@@ -122,10 +120,8 @@ export const Uptime = () => {
 				scroll
 				title={t("saas.beacon.uptime.incidents")}
 			>
-				{incidents && !incidents.incidents.length && (
-					<Note>{t("saas.beacon.uptime.noIncidents")}</Note>
-				)}
 				<DataTable
+					emptyViewText={incidents ? t("saas.beacon.uptime.noIncidents") : undefined}
 					data={incidents?.incidents ?? []}
 					headers={[
 						{

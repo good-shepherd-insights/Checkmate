@@ -92,10 +92,8 @@ export const Pages = () => {
 				{renders && renders.waiting > 0 && (
 					<Note>{t("saas.beacon.pages.waiting", { count: renders.waiting })}</Note>
 				)}
-				{renders && !renders.pages.length && (
-					<Note>{t("saas.beacon.overview.noPages")}</Note>
-				)}
 				<DataTable
+					emptyViewText={renders ? t("saas.beacon.overview.noPages") : undefined}
 					data={(renders?.pages ?? []).map((p) => ({ ...p, id: p.path }))}
 					headers={columns}
 					isRowSelected={(p) => chosen.includes(p.path)}

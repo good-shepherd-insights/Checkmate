@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import { usePatch } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
-import { useMonitor, useNotifications, useSites } from "@/saas/beacon/api";
+import { useMonitor, useNotifications, useSite } from "@/saas/beacon/api";
 import { EmailForm, TeamCard } from "@/saas/beacon/team";
 import { Card, Note, PageHead, RANGES, Row } from "@/saas/beacon/ui";
 
@@ -12,8 +11,7 @@ import { Card, Note, PageHead, RANGES, Row } from "@/saas/beacon/ui";
 export const Settings = () => {
 	const { t } = useTranslation();
 	const isAdmin = useIsAdmin();
-	const { hostname = "" } = useParams();
-	const site = useSites().data?.find((s) => s.hostname === hostname);
+	const { site } = useSite();
 	const monitor = useMonitor(site?.monitorId, RANGES[0]).data?.monitorData.monitor;
 	const { data: channels, refetch } = useNotifications();
 	const { patch } = usePatch();

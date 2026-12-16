@@ -4,7 +4,6 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Container from "@mui/material/Container";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { LAYOUT } from "@/Utils/Theme/constants";
@@ -19,7 +18,7 @@ import {
 	useSiteData,
 	type Renders,
 } from "@/saas/beacon/api";
-import { Card, Grid, Kpi, Note, PageHead, Split } from "@/saas/beacon/ui";
+import { Card, Grid, Kpi, Narrow, Note, PageHead, Split } from "@/saas/beacon/ui";
 
 // saasErrors.googleLost (the refresh token stopped working) and googleNoProperty
 const LOST = 409;
@@ -81,22 +80,14 @@ export const Google = () => {
 		);
 	if (!connected)
 		return (
-			<Container
-				maxWidth="sm"
-				disableGutters
-			>
-				<Card>
-					<Typography variant="h1">{t("saas.beacon.google.connect")}</Typography>
-					<Typography variant="subtitle1">
-						{t("saas.beacon.google.connectLead")}
-					</Typography>
-					<Note>{t("saas.beacon.google.readOnly")}</Note>
-					{notice}
-					<Stack alignItems="flex-start">
-						{connectButton(t("saas.beacon.google.connect"))}
-					</Stack>
-				</Card>
-			</Container>
+			<Narrow title={t("saas.beacon.google.connect")}>
+				<Typography variant="subtitle1">{t("saas.beacon.google.connectLead")}</Typography>
+				<Note>{t("saas.beacon.google.readOnly")}</Note>
+				{notice}
+				<Stack alignItems="flex-start">
+					{connectButton(t("saas.beacon.google.connect"))}
+				</Stack>
+			</Narrow>
 		);
 
 	const head = (sub: string, actions?: ReactNode) => (
@@ -185,10 +176,12 @@ export const Google = () => {
 								value={totals ? (totals.position?.toFixed(1) ?? PLACEHOLDER) : null}
 							/>
 						</Grid>
-						{site && !site.searches.length && (
-							<Note>{t("saas.beacon.google.noSearches")}</Note>
-						)}
 						<DataTable
+							emptyViewText={
+								site && !site.searches.length
+									? t("saas.beacon.google.noSearches")
+									: undefined
+							}
 							data={(site?.searches ?? []).map((r) => ({ ...r, id: r.query }))}
 							headers={[
 								{
@@ -215,10 +208,12 @@ export const Google = () => {
 						scroll
 						title={t("saas.beacon.google.sitemaps")}
 					>
-						{site && !site.sitemaps.length && (
-							<Note>{t("saas.beacon.google.noSitemaps")}</Note>
-						)}
 						<DataTable
+							emptyViewText={
+								site && !site.sitemaps.length
+									? t("saas.beacon.google.noSitemaps")
+									: undefined
+							}
 							data={(site?.sitemaps ?? []).map((s) => ({ ...s, id: s.path }))}
 							headers={[
 								{
@@ -257,8 +252,10 @@ export const Google = () => {
 					scroll
 					title={t("saas.beacon.google.indexed")}
 				>
-					{renders && !pages && <Note>{t("saas.beacon.google.checking")}</Note>}
 					<DataTable
+						emptyViewText={
+							renders && !pages ? t("saas.beacon.google.checking") : undefined
+						}
 						data={(pages ?? []).map((p) => ({ ...p, id: p.path }))}
 						headers={[
 							{

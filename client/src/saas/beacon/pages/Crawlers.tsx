@@ -2,7 +2,6 @@ import { DataTable } from "@/Components/design-elements";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/Utils/FormatUtils";
 import { useSiteData, visitsOf, type Crawlers as CrawlerData } from "@/saas/beacon/api";
 import { CrawlerChart } from "@/saas/beacon/CrawlerChart";
 import { useCrawlerColumns } from "@/saas/beacon/columns";
@@ -14,15 +13,7 @@ export const Crawlers = () => {
 	const { hostname = "" } = useParams();
 	const [range, setRange] = useState<Range>(RANGES[1]);
 	const { data } = useSiteData<CrawlerData>(hostname, `/crawlers?days=${range.days}`);
-	const columns = [
-		...useCrawlerColumns(),
-		{
-			id: "cached",
-			content: t("saas.beacon.crawlers.cached"),
-			render: (r: CrawlerData["crawlers"][number]) => formatNumber(r.cached),
-			align: "right" as const,
-		},
-	];
+	const columns = useCrawlerColumns(["cached"]);
 
 	return (
 		<>

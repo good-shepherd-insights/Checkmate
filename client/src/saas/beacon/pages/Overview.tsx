@@ -2,7 +2,7 @@ import { DataTable, Dot } from "@/Components/design-elements";
 import { toneOf } from "@/saas/beacon/status";
 import { useTheme } from "@mui/material/styles";
 import { useState } from "react";
-import { Link as RouterLink, useParams } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
@@ -14,7 +14,7 @@ import {
 	useGoogle,
 	usePageSpeed,
 	useSiteData,
-	useSites,
+	useSite,
 	visitsOf,
 	pagesReady,
 	type Crawlers,
@@ -45,9 +45,8 @@ export const Overview = () => {
 	const { t } = useTranslation();
 	const crawlerColumns = useCrawlerColumns();
 	const pageColumns = usePageColumns();
-	const { hostname = "" } = useParams();
+	const { hostname, site } = useSite();
 	const [range, setRange] = useState<Range>(RANGES[1]);
-	const site = useSites().data?.find((s) => s.hostname === hostname);
 	const { data: monitor } = useMonitor(site?.monitorId, range);
 	const { data: crawlers } = useSiteData<Crawlers>(
 		hostname,
@@ -177,10 +176,8 @@ export const Overview = () => {
 							)
 						}
 					>
-						{renders && !renders.pages.length && (
-							<Note>{t("saas.beacon.overview.noPages")}</Note>
-						)}
 						<DataTable
+							emptyViewText={renders ? t("saas.beacon.overview.noPages") : undefined}
 							data={(renders?.pages ?? [])
 								.slice(0, TOP)
 								.map((p) => ({ ...p, id: p.path }))}

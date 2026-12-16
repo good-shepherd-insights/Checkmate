@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
@@ -165,17 +164,6 @@ export const MetricRow = ({
 		</Box>
 	);
 };
-
-// The measurement rows share one set of columns, so every bar starts and ends in line
-export const MetricRows = ({ children }: { children: ReactNode }) => (
-	<Box
-		display="grid"
-		gridTemplateColumns={{ md: "minmax(0, 1fr) minmax(0, 1fr) auto auto" }}
-		columnGap={LAYOUT.MD}
-	>
-		{children}
-	</Box>
-);
 
 // One category's score over the period, with the line where Good starts
 export const ScoreTrend = ({

@@ -1,18 +1,12 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import { useFormatDate } from "@/Hooks/useFormatDate";
-import { usePageSpeed, useSites } from "@/saas/beacon/api";
-import {
-	MetricRow,
-	MetricRows,
-	ScoreGauges,
-	ScoreLegend,
-	ScoreTrend,
-} from "@/saas/beacon/pagespeed";
+import { usePageSpeed, useSite } from "@/saas/beacon/api";
+import { MetricRow, ScoreGauges, ScoreLegend, ScoreTrend } from "@/saas/beacon/pagespeed";
 import { CATEGORIES, latestOf, METRICS, type Metric } from "@/saas/beacon/status";
 import {
 	BandMark,
@@ -32,9 +26,8 @@ const METRIC_ORDER = Object.keys(METRICS) as Metric[];
 export const PageSpeed = () => {
 	const { t } = useTranslation();
 	const formatDate = useFormatDate();
-	const { hostname = "" } = useParams();
+	const { hostname, site } = useSite();
 	const [range, setRange] = useState<Range>(RANGES[1]);
-	const site = useSites().data?.find((s) => s.hostname === hostname);
 	const { data } = usePageSpeed(site?.pagespeedMonitorId, range);
 	const latest = latestOf(data);
 	const strategy = t(
@@ -108,7 +101,12 @@ export const PageSpeed = () => {
 							/>
 						}
 					>
-						<MetricRows>
+						{/* The rows share one set of columns, so every bar starts and ends in line */}
+						<Box
+							display="grid"
+							gridTemplateColumns={{ md: "minmax(0, 1fr) minmax(0, 1fr) auto auto" }}
+							columnGap={LAYOUT.MD}
+						>
 							{METRIC_ORDER.map((m) => {
 								const audit = latest.audits?.[m];
 								return (
@@ -121,7 +119,7 @@ export const PageSpeed = () => {
 									)
 								);
 							})}
-						</MetricRows>
+						</Box>
 						<Note>{t("saas.beacon.pagespeed.labNote", { strategy })}</Note>
 					</Card>
 				</Stack>

@@ -1,8 +1,8 @@
 import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import useSWR, { useSWRConfig } from "swr";
-import { setAuthState } from "@/Features/Auth/authSlice";
+import { clearAuthState, setAuthState } from "@/Features/Auth/authSlice";
 import { useGet, usePost } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useToast } from "@/Hooks/UseToast";
@@ -93,13 +93,22 @@ export const useSignInStatus = () => {
 };
 export const useHosted = () => useSignInStatus().hosted;
 
+// Sign out here; /login then asks Beacon for a fresh sign-in
+export const useSignOut = () => {
+	const dispatch = useDispatch();
+	const navigate = useNavigate();
+	return () => {
+		dispatch(clearAuthState());
+		navigate("/login");
+	};
+};
+
 export const useMe = (enabled = true) => useGet<Me>(enabled ? "/saas/me" : null);
 export const useSites = () =>
 	useGet<Site[]>("/saas/sites", undefined, {
 		refreshInterval: (d) =>
 			d?.data?.some((s: Site) => s.state === "connecting") ? 10_000 : 0,
 	});
-// One website's route on the hosted server; every read and change of a site goes through it
 /**
  * Add a website: straight to connect's page, which comes back to the dashboard, where the setup's progress shows.
  * Someone who isn't an admin can't add one: they are told to ask one.
@@ -117,6 +126,12 @@ export const useAddWebsite = () => {
 	};
 	return { add, loading };
 };
+// The website the page is about, from its address
+export const useSite = () => {
+	const { hostname = "" } = useParams();
+	return { hostname, site: useSites().data?.find((s) => s.hostname === hostname) };
+};
+// One website's route on the hosted server; every read and change of a site goes through it
 export const siteApi = (hostname: string, rest = "") =>
 	`/saas/sites/${encodeURIComponent(hostname)}${rest}`;
 export const useSiteData = <T>(

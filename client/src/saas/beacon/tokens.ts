@@ -26,7 +26,6 @@ export const tokens = {
 	shadow: "0 1px 2px rgba(22,20,15,.06), 0 4px 16px rgba(22,20,15,.05)",
 	serif: "'Source Serif 4', Georgia, serif",
 	sans: "Inter, system-ui, sans-serif",
-	wordmark: "Onest, system-ui, sans-serif",
 	fontsUrl:
-		"https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=Onest:wght@600&display=swap",
+		"https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap",
 } as const;

@@ -1,11 +1,10 @@
-import { DataTable, type Header } from "@/Components/design-elements";
+import { DataTable } from "@/Components/design-elements";
 import { useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { formatNumber } from "@/Utils/FormatUtils";
 import { useFormatDate } from "@/Hooks/useFormatDate";
 import { useLazyGet, usePatch } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
@@ -16,7 +15,6 @@ import {
 	useSiteHistory,
 	type BeaconSite,
 	type Check,
-	type CrawlerRow,
 	type Crawlers,
 	type Renders,
 } from "@/saas/beacon/api";
@@ -81,15 +79,13 @@ export const SiteTools = () => {
 	const onOff = (on: boolean) => (
 		<Chip tone={on ? "up" : "quiet"}>{t(`saas.beacon.tools.${on ? "on" : "off"}`)}</Chip>
 	);
-	const crawlerColumns: Header<CrawlerRow>[] = [
-		...useCrawlerColumns(),
-		...(["cached", "rendered", "origin", "error", "fake"] as const).map((key) => ({
-			id: key,
-			content: t(`saas.beacon.tools.crawler.${key}`),
-			render: (r: CrawlerRow) => formatNumber(r[key] ?? 0),
-			align: "right" as const,
-		})),
-	];
+	const crawlerColumns = useCrawlerColumns([
+		"cached",
+		"rendered",
+		"origin",
+		"error",
+		"fake",
+	]);
 
 	return (
 		<>
@@ -239,10 +235,8 @@ export const SiteTools = () => {
 					scroll
 					title={t("saas.beacon.tools.history")}
 				>
-					{history && !history.logs.length && (
-						<Note>{t("saas.beacon.tools.noHistory")}</Note>
-					)}
 					<DataTable
+						emptyViewText={history ? t("saas.beacon.tools.noHistory") : undefined}
 						data={history?.logs ?? []}
 						headers={[
 							{

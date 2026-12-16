@@ -11,7 +11,7 @@ import { TextField } from "@/Components/inputs";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { useClients, useSwitchTeam, type ClientRow } from "@/saas/beacon/api";
 import { useStatusWords } from "@/saas/beacon/status";
-import { Card, Chip, Grid, Kpi, Note, PageHead, Segmented } from "@/saas/beacon/ui";
+import { Card, Chip, Grid, Kpi, PageHead, Segmented } from "@/saas/beacon/ui";
 
 type Website = ClientRow["websites"][number];
 type Line = { client: ClientRow; site: Website | null };
@@ -111,8 +111,10 @@ export const Clients = () => {
 						onChange={setAttention}
 					/>
 				</Stack>
-				{clients && !clients.length && <Note>{t("saas.beacon.clients.none")}</Note>}
 				<DataTable
+					emptyViewText={
+						clients && !clients.length ? t("saas.beacon.clients.none") : undefined
+					}
 					data={shown.map((l) => ({
 						...l,
 						id: `${l.client.teamId} ${l.site?.hostname ?? ""}`,

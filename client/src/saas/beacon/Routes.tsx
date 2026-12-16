@@ -39,6 +39,12 @@ import { Welcome } from "@/saas/beacon/pages/Welcome";
 const SIGN_IN = ["/login", "/register", "/forgot-password", "/set-new-password"];
 // Pages anyone may open, signed in or not (public status pages)
 const OPEN = ["/status"];
+const HOME = (
+	<Navigate
+		to="/beacon"
+		replace
+	/>
+);
 const under = (pathname: string, paths: string[]) =>
 	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
@@ -50,10 +56,7 @@ const OwnSite = () => {
 	return sites.some((s) => s.hostname === hostname && s.state === "live") ? (
 		<Outlet />
 	) : (
-		<Navigate
-			to="/beacon"
-			replace
-		/>
+		HOME
 	);
 };
 
@@ -66,14 +69,7 @@ const SiteGate = () => {
 	const agencyHome = me.agency && !me.client; // an agency's own clients list needs no website
 	if (agencyHome || sites.length) return <Outlet />;
 	// one address for it, so no website's menu is drawn around it
-	return pathname === "/beacon" ? (
-		<Welcome />
-	) : (
-		<Navigate
-			to="/beacon"
-			replace
-		/>
-	);
+	return pathname === "/beacon" ? <Welcome /> : HOME;
 };
 
 // /beacon: the agency's clients, the first live website, or the list showing a website's setup
@@ -94,14 +90,7 @@ const Home = () => {
 const AgencyOnly = ({ children }: { children: ReactNode }) => {
 	const me = useMe().data;
 	if (!me) return null;
-	return me.agency ? (
-		children
-	) : (
-		<Navigate
-			to="/beacon"
-			replace
-		/>
-	);
+	return me.agency ? children : HOME;
 };
 const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
 
@@ -235,31 +224,13 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 					</Route>
 					<Route
 						path="*"
-						element={
-							<Navigate
-								to="/beacon"
-								replace
-							/>
-						}
+						element={HOME}
 					/>
 				</Routes>
 			</ProtectedRoute>
 		);
-	if (pathname === "/")
-		return (
-			<Navigate
-				to="/beacon"
-				replace
-			/>
-		);
+	if (pathname === "/") return HOME;
 	if (!signedIn || superadmin) return children;
 	if (!me.data) return me.error ? children : null; // not known yet: nothing, rather than a screen a customer can't use
-	return me.data.agency || me.data.client ? (
-		children
-	) : (
-		<Navigate
-			to="/beacon"
-			replace
-		/>
-	);
+	return me.data.agency || me.data.client ? children : HOME;
 };

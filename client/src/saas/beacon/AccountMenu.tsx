@@ -7,7 +7,7 @@ import ButtonBase from "@mui/material/ButtonBase";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import type { RootState } from "@/Types/state";
-import { useSignOut } from "@/saas/beacon/account";
+import { useSignOut } from "@/saas/beacon/api";
 
 // The signed-in person: who they are, and signing out (Beacon asks for a fresh sign-in next time)
 export const AccountMenu = () => {

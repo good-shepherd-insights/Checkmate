@@ -6,7 +6,8 @@ import type { CrawlerRow, Renders } from "@/saas/beacon/api";
 import { Chip } from "@/saas/beacon/ui";
 
 // The crawler and page columns every Beacon table starts from; a full page adds its own after them
-export const useCrawlerColumns = (): Header<CrawlerRow>[] => {
+type CrawlerCount = "cached" | "rendered" | "origin" | "error" | "fake";
+export const useCrawlerColumns = (extra: CrawlerCount[] = []): Header<CrawlerRow>[] => {
 	const { t } = useTranslation();
 	return [
 		{
@@ -33,6 +34,12 @@ export const useCrawlerColumns = (): Header<CrawlerRow>[] => {
 			render: (r) => formatNumber(r.pages),
 			align: "right",
 		},
+		...extra.map((key) => ({
+			id: key,
+			content: t(`saas.beacon.tools.crawler.${key}`),
+			render: (r: CrawlerRow) => formatNumber(r[key] ?? 0),
+			align: "right" as const,
+		})),
 	];
 };
 

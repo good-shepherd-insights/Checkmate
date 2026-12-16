@@ -75,7 +75,6 @@ i18n.addResourceBundle(
 					aiVisits: "AI crawler visits",
 					aiVisitsNote: "GPTBot, ClaudeBot, PerplexityBot and others",
 					pagesReady: "Pages ready for crawlers",
-					pagesReadyShort: "Pages ready",
 					pagesReadyValue: "{{ready}} of {{total}}",
 					pagesReadyNote: "Every page in your sitemap",
 					perDay: "Crawler visits per day",
@@ -151,7 +150,6 @@ i18n.addResourceBundle(
 					lead: "Which search and AI crawlers read your site, and how often.",
 					perDay: "Visits per day",
 					every: "Every crawler",
-					cached: "Served from cache",
 				},
 				google: {
 					title: "Google",
@@ -221,7 +219,6 @@ i18n.addResourceBundle(
 					accessibility: "Accessibility",
 					bestPractices: "Best practices",
 					seo: "SEO",
-					outOf: "{{score}} of 100",
 					now: "now {{score}}",
 					band: { good: "Good", needsWork: "Needs improvement", poor: "Poor" },
 					range: {
@@ -240,10 +237,7 @@ i18n.addResourceBundle(
 					noMonitor: "This website has no PageSpeed test yet.",
 					notMeasured: "Not measured yet",
 					measurements: "Speed measurements",
-					measurement: "Measurement",
 					result: "Result",
-					rating: "Rating",
-					meaning: "What it means",
 					audit: {
 						lcp: {
 							name: "Largest Contentful Paint",
@@ -344,7 +338,7 @@ i18n.addResourceBundle(
 						"Check now loads the home page as a person and as a crawler, and shows the path each took.",
 					crawlers: "Crawlers, last {{days}} days",
 					crawler: {
-						cached: "From cache",
+						cached: "Served from cache",
 						rendered: "Rendered",
 						origin: "From origin",
 						error: "Errors",
@@ -423,7 +417,7 @@ i18n.addResourceBundle(
 					title: "Beacon sign-in didn't work",
 					401: "Beacon couldn't confirm your sign-in. Try again.",
 					403: "Your Beacon account isn't linked to a customer yet. Ask your Beacon admin to add you, then try again.",
-					409: "This email already has a separate Checkmate login. Ask your Beacon admin to link it, then try again.",
+					409: "This email is already used by another account. Ask your Beacon admin for help.",
 					other: "Something went wrong on our side. Try again in a moment.",
 				},
 			},
