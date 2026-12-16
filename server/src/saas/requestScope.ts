@@ -16,7 +16,8 @@ const SERVICE_NAME = "saasRequestScope";
 const OPERATOR_PREFIXES = ["/api/v1/connect", "/api/v1/diagnostic", "/api/v1/queue", "/api/v1/logs"];
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 const isOperatorRoute = (req: Request) => {
-	const path = req.originalUrl.split("?")[0] ?? "";
+	// Express matches routes whatever the letters' case: /API/v1/Logs reaches the logs route, so it must be refused here too
+	const path = (req.originalUrl.split("?")[0] ?? "").toLowerCase();
 	return OPERATOR_PREFIXES.some((prefix) => under(path, prefix)) || (under(path, "/api/v1/settings") && req.method !== "GET");
 };
 
