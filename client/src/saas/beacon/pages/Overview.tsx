@@ -86,7 +86,9 @@ export const Overview = () => {
 				<Kpi
 					label={t("saas.beacon.overview.uptime")}
 					value={
-						monitor ? formatPercentage(monitor.monitorData.groupedUptimePercentage) : null
+						monitor?.monitorData.groupedChecks.length
+							? formatPercentage(monitor.monitorData.groupedUptimePercentage)
+							: null
 					}
 					note={
 						site?.monitorId
@@ -157,6 +159,7 @@ export const Overview = () => {
 						}
 					>
 						<DataTable
+							emptyViewText={crawlers ? t("saas.beacon.overview.noVisits") : undefined}
 							data={top.slice(0, TOP).map((r) => ({ ...r, id: r.crawler }))}
 							headers={crawlerColumns.slice(0, 3)}
 						/>
@@ -165,7 +168,7 @@ export const Overview = () => {
 						scroll
 						title={t("saas.beacon.overview.pagesReady")}
 						aside={
-							renders && (
+							renders?.pages.length ? (
 								<Button
 									component={RouterLink}
 									to={`/beacon/${hostname}/pages`}
@@ -173,7 +176,7 @@ export const Overview = () => {
 								>
 									{t("saas.beacon.overview.seeAllCount", { count: renders.pages.length })}
 								</Button>
-							)
+							) : null
 						}
 					>
 						<DataTable

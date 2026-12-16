@@ -40,6 +40,7 @@ export const Crawlers = () => {
 				title={t("saas.beacon.crawlers.every")}
 			>
 				<DataTable
+					emptyViewText={data ? t("saas.beacon.overview.noVisits") : undefined}
 					data={(data?.crawlers ?? []).map((r) => ({ ...r, id: r.crawler }))}
 					headers={columns}
 				/>

@@ -86,7 +86,10 @@ export const createAgency = (
 					? runAsTeam(teamId, () =>
 							services.monitorService.getUptimeDetailsById({ teamId, monitorId: String(site.monitorId), dateRange: "month" })
 						).then(
-							(d) => ({ status: d.monitorData.monitor.status, uptime: d.monitorData.groupedUptimePercentage }),
+							(d) => ({
+								status: d.monitorData.monitor.status,
+								uptime: d.monitorData.groupedChecks.length ? d.monitorData.groupedUptimePercentage : null,
+							}),
 							() => null
 						)
 					: null,

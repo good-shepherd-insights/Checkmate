@@ -33,6 +33,8 @@ export const Uptime = () => {
 	const { data: details } = useMonitor(site?.monitorId, range);
 	const { data: incidents } = useIncidents(site?.monitorId, range);
 	const data = details?.monitorData;
+	// before the first check the server's 0 % and 0 ms mean nothing measured
+	const checked = data?.groupedChecks.length ? data : null;
 	const down = new Set(data?.groupedDownChecks.map((b) => b.bucketDate));
 	const buckets = [
 		...new Set(
@@ -61,12 +63,12 @@ export const Uptime = () => {
 			<Grid>
 				<Kpi
 					label={t("saas.beacon.overview.uptime")}
-					value={data ? formatPercentage(data.groupedUptimePercentage) : null}
+					value={checked && formatPercentage(checked.groupedUptimePercentage)}
 					note={note}
 				/>
 				<Kpi
 					label={t("saas.beacon.uptime.response")}
-					value={data ? formatMs(data.groupedAvgResponseTime) : null}
+					value={checked && formatMs(checked.groupedAvgResponseTime)}
 					note={note}
 				/>
 				<Kpi

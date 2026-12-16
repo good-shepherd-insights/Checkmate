@@ -169,7 +169,13 @@ export const Google = () => {
 							/>
 							<Kpi
 								label={t("saas.beacon.google.ctr")}
-								value={totals ? formatPercentage(totals.ctr) : null}
+								value={
+									totals
+										? totals.impressions
+											? formatPercentage(totals.ctr)
+											: PLACEHOLDER
+										: null
+								}
 							/>
 							<Kpi
 								label={t("saas.beacon.google.position")}
@@ -254,9 +260,14 @@ export const Google = () => {
 				>
 					<DataTable
 						emptyViewText={
-							renders && !pages && !inspectError
-								? t("saas.beacon.google.checking")
-								: undefined
+							// with no pages nothing is asked of Google, so there is nothing to wait for
+							!renders
+								? undefined
+								: !renders.pages.length
+									? t("saas.beacon.overview.noPages")
+									: !pages && !inspectError
+										? t("saas.beacon.google.checking")
+										: undefined
 						}
 						data={(pages ?? []).map((p) => ({ ...p, id: p.path }))}
 						headers={[
