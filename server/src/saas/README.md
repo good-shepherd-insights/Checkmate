@@ -53,7 +53,7 @@ These are the only upstream files this mode touches; the client's own code lives
 - **Paid monitor types** (`customers/`): `hardware`, `docker` and `heartbeat` are refused at the model for a customer's team until switched on. A team with no customer (the operator's own) is unrestricted.
 - **Per-team rate limit**: all of a team's users and API keys together.
 - **Beacon dashboard** (`beacon/`, `client/src/saas/beacon`): a customer's websites (Beacon), adding one (connect), agencies and their clients (Zitadel). Which websites a team owns lives in `saas_sites`; every call that reaches Beacon goes through it.
-- **A website's own monitors** (`beacon/siteParts.plugin.ts`): its uptime and PageSpeed monitors and its down alert can't be deleted on their own (API, API keys or MCP), or the site would look live with nothing watching it. Removing the website deletes them.
+- **A website's own monitors** (`beacon/siteParts.plugin.ts`): its uptime and PageSpeed monitors and its down alert can't be deleted on their own (API, API keys or MCP), or the site would look live with nothing watching it; nor can a team change what the monitor checks (url, type), take the alert off it, or rename the alert. Removing the website deletes them.
 - **Change history** (`audit/`): the website actions a team makes in Beacon (clear cache, refresh pages, settings, removal), recorded on `/api/v1/saas/sites` and kept 365 days in `saas_audit_logs`. Nothing else is recorded.
 
 ## Settings

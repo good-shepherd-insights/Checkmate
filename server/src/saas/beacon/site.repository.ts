@@ -1,4 +1,5 @@
-import { ALERT_PREFIX, SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
+import { NotificationModel } from "@/domain/notifications/notification.model.js";
+import { ALERT_PREFIX, alertName, SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -77,5 +78,25 @@ export class SitesRepository {
 		}
 		const hostnames = docs.flatMap((d) => (d.notificationName?.startsWith(ALERT_PREFIX) ? [d.notificationName.slice(ALERT_PREFIX.length)] : []));
 		return hostnames.length > 0 && (await SiteModel.exists({ ...kept, hostname: { $in: hostnames } })) !== null;
+	};
+
+	// The team's kept websites' monitors among these ids, each with its down alert's id (null: none, as a PageSpeed monitor)
+	monitorParts = async (ids: unknown[]): Promise<Map<string, string | null>> => {
+		const rows = await SiteModel.find(
+			{ state: { $ne: "removed" }, $or: [{ monitorId: { $in: ids } }, { pagespeedMonitorId: { $in: ids } }] },
+			{ hostname: 1, monitorId: 1, pagespeedMonitorId: 1 }
+		).lean();
+		if (rows.length === 0) return new Map();
+		const alerts = await NotificationModel.find(
+			{ notificationName: { $in: rows.map((r) => alertName(r.hostname)) } },
+			{ notificationName: 1 }
+		).lean();
+		const alertOf = new Map(alerts.map((a) => [a.notificationName, String(a._id)]));
+		const parts = new Map<string, string | null>();
+		for (const row of rows) {
+			if (row.monitorId) parts.set(String(row.monitorId), alertOf.get(alertName(row.hostname)) ?? null);
+			if (row.pagespeedMonitorId) parts.set(String(row.pagespeedMonitorId), null);
+		}
+		return parts;
 	};
 }

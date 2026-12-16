@@ -19,9 +19,9 @@ const registerSaasPlugins = () => {
 		})
 	);
 	mongoose.plugin(
-		siteParts(async (kind, docs) => {
-			const { SitesRepository } = await import("@/saas/beacon/site.repository.js");
-			return new SitesRepository().hasPart(kind, docs);
+		siteParts({
+			hasPart: async (kind, docs) => new (await import("@/saas/beacon/site.repository.js")).SitesRepository().hasPart(kind, docs),
+			monitorParts: async (ids) => new (await import("@/saas/beacon/site.repository.js")).SitesRepository().monitorParts(ids),
 		})
 	);
 };
