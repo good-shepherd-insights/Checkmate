@@ -35,8 +35,11 @@ const lock = (schema: Schema, field: string, error: ErrorDefinition, onCreate: b
  * Global plugin: fields a customer may not change while working in a team.
  * With a sign-in provider, a user's email is the provider's (sign-in copies it, as system): changed here, unproved,
  * it could hold another person's address and refuse their first sign-in.
+ * A status page's custom domain: nothing proves the customer owns it, so the first team to claim a domain would get
+ * that business's visitors. shortcut: off in hosted mode; add a DNS ownership check to turn it on.
  */
 export const lockedFields = (schema: Schema) => {
+	if (schema.path("customDomain") && schema.path("url")) lock(schema, "customDomain", saasErrors.customDomainOff, true);
 	if (saasConfig.oidc && schema.path("email") && schema.path("password") && schema.path("role"))
 		lock(schema, "email", saasErrors.emailFromProvider, false);
 };
