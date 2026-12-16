@@ -98,8 +98,9 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 
 		// A teammate in an existing organization; the project grant to it already exists
 		inviteMember: async (orgId: string, person: Person, admin: boolean) => {
-			const grants = await call<{ result?: { grantId: string }[] }>(`/management/v1/projects/${projectId()}/grants/_search`, {
-				queries: [{ grantedOrgIdQuery: { grantedOrgId: orgId } }],
+			// the project's own grant search can't filter by organization; this one can
+			const grants = await call<{ result?: { grantId: string }[] }>("/management/v1/projectgrants/_search", {
+				queries: [{ projectIdQuery: { projectId: projectId() } }, { grantedOrgIdQuery: { grantedOrgId: orgId } }],
 			});
 			return invite(orgId, person, admin, grants.result?.[0]?.grantId);
 		},
