@@ -132,7 +132,8 @@ export const RefreshRules = () => {
 					</Button>
 					<Button
 						variant="contained"
-						disabled={loading}
+						// not before the site's rules load: saving the defaults would replace them
+						disabled={loading || !site}
 						onClick={save}
 					>
 						{t("saas.beacon.rules.save")}
