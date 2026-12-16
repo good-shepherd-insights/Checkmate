@@ -59,6 +59,7 @@ export const OfflineBanner = ({ visible }: OfflineBannerProps) => {
 				/>
 				<Typography
 					variant="body2"
+					color="inherit"
 					fontWeight={fontWeights.medium}
 				>
 					{t("components.offlineBanner.serverUnreachable")}

@@ -10,17 +10,17 @@ type CheckboxInputProps = CheckboxProps & {
 };
 export const CheckboxInput = forwardRef<HTMLInputElement, CheckboxInputProps>(
 	function CheckboxInput(
-		{ sx, ...props }: CheckboxInputProps,
+		{ sx, "aria-label": ariaLabel, ...props }: CheckboxInputProps,
 		ref: React.Ref<HTMLInputElement>
 	) {
 		const theme = useTheme();
 		return (
 			<Checkbox
 				{...props}
-				aria-label={props.label}
 				slotProps={{
 					input: {
 						ref: ref,
+						"aria-label": props.label ?? ariaLabel,
 					},
 				}}
 				icon={<Icon icon={Square} />}
