@@ -19,6 +19,13 @@ const SERVICE_NAME = "OidcService";
 const STATE_TTL = "10m";
 const MONGO_DUPLICATE_KEY = 11000;
 
+// The email belongs to another user (users' email is unique): the person is told, not shown a server error
+const emailHeld = (error: unknown): never => {
+	if (typeof error === "object" && error !== null && "code" in error && error.code === MONGO_DUPLICATE_KEY)
+		throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
+	throw error;
+};
+
 // What the browser carries between the redirect out and the callback, signed with the JWT secret
 type PendingSignIn = { state: string; nonce: string; verifier: string };
 
@@ -186,11 +193,10 @@ export class OidcService implements IOidcService {
 			if (existing.teamId !== teamId) throw new AppError(oidcErrors.otherCustomer, { service: SERVICE_NAME });
 			const sameRole = existing.role.length === role.length && existing.role.every((r) => role.includes(r));
 			const same = sameRole && existing.firstName === firstName && existing.lastName === lastName && existing.email === email;
-			return same ? existing : this.usersRepository.updateById(existing.id, { role, firstName, lastName, email });
+			return same ? existing : this.usersRepository.updateById(existing.id, { role, firstName, lastName, email }).catch(emailHeld);
 		}
-		let user: UserResponse;
-		try {
-			user = await this.usersRepository.create({
+		const user = await this.usersRepository
+			.create({
 				firstName,
 				lastName,
 				email,
@@ -199,13 +205,8 @@ export class OidcService implements IOidcService {
 				role,
 				teamId,
 				isVerified: true,
-			});
-		} catch (error: unknown) {
-			if (typeof error === "object" && error !== null && "code" in error && error.code === MONGO_DUPLICATE_KEY) {
-				throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
-			}
-			throw error;
-		}
+			})
+			.catch(emailHeld);
 		// unlinked, the user would block this email from ever signing in
 		await this.identitiesRepository.link(sub, user.id).catch(async (error: unknown) => {
 			await this.usersRepository
