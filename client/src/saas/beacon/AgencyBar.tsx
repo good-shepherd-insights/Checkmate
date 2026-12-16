@@ -6,6 +6,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import { useBackToClients, useMe } from "@/saas/beacon/api";
+import { MONITORING } from "@/saas/beacon/navItems";
 
 // An agency working in a client's team: who they are viewing, and the way back
 export const AgencyBar = ({ hostname }: { hostname?: string }) => {
@@ -55,10 +56,10 @@ export const AgencyBar = ({ hostname }: { hostname?: string }) => {
 				)}
 				<Button
 					component={RouterLink}
-					to="/dashboard"
+					to={MONITORING.to}
 					sx={link}
 				>
-					{t("saas.beacon.nav.monitoring")}
+					{t(`saas.beacon.nav.${MONITORING.label}`)}
 				</Button>
 				<Button
 					onClick={back}

@@ -24,12 +24,15 @@ export type NavItem = Link & { phone?: Link | false };
  * The one list of Beacon's pages: a website's pages (Settings becomes More on a phone), or an agency's own.
  * The header and the phone's tab bar both render it.
  */
+// Checkmate's monitoring screens, as the agency's tab and the bar above a client's pages both link them
+export const MONITORING = { to: "/dashboard", label: "monitoring" } as const;
+
 export const navFor = (hostname: string | undefined, agencyHome: boolean): NavItem[] => {
 	if (agencyHome)
 		return [
 			{ to: "/beacon/clients", label: "clients", icon: Building2 },
 			{ to: "/beacon/team", label: "team", icon: Users },
-			{ to: "/dashboard", label: "monitoring", icon: Activity },
+			{ ...MONITORING, icon: Activity },
 		];
 	if (!hostname) return [];
 	const site = `/beacon/${hostname}`;

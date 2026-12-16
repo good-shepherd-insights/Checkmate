@@ -14,7 +14,7 @@ import { AccountMenu } from "@/saas/beacon/AccountMenu";
 import { AgencyBar } from "@/saas/beacon/AgencyBar";
 import { Nav } from "@/saas/beacon/Nav";
 import { Page } from "@/saas/beacon/ui";
-import { navFor } from "@/saas/beacon/navItems";
+import { navFor, type NavItem } from "@/saas/beacon/navItems";
 import { SiteSwitcher } from "@/saas/beacon/SiteSwitcher";
 import mark from "@/saas/beacon/mark.svg";
 import "@/saas/beacon/i18n";
@@ -55,7 +55,6 @@ const Logo = () => {
  * agency at home gets its own pages instead), and on a phone the same pages as a tab bar at the bottom.
  */
 export const Shell = () => {
-	const theme = useTheme();
 	const addWebsite = useAddWebsite();
 	const { t } = useTranslation();
 	const { hostname } = useParams();
@@ -65,44 +64,38 @@ export const Shell = () => {
 	const nav = navFor(hostname, agencyHome);
 
 	return (
-		<Box
-			minHeight="100vh"
-			height={{ md: "100vh" }}
-			display="flex"
-			flexDirection="column"
-			bgcolor={theme.palette.background.default}
+		<Frame
+			nav={nav}
+			top={
+				<>
+					<AgencyBar hostname={hostname} />
+					<Header>
+						<Logo />
+						{!agencyHome && <SiteSwitcher hostname={hostname} />}
+						<Nav items={nav} />
+						<Stack
+							direction="row"
+							gap={LAYOUT.SM}
+							ml="auto"
+							alignItems="center"
+						>
+							{!agencyHome && hasSites && (
+								<Box display={{ xs: "none", md: "block" }}>
+									<Button
+										variant="outlined"
+										disabled={addWebsite.loading}
+										onClick={() => void addWebsite.add()}
+									>
+										{t("saas.beacon.nav.addWebsite")}
+									</Button>
+								</Box>
+							)}
+							<AccountMenu />
+						</Stack>
+					</Header>
+				</>
+			}
 		>
-			<Box
-				position={{ xs: "sticky", md: "static" }}
-				top={0}
-				zIndex={theme.zIndex.appBar}
-			>
-				<AgencyBar hostname={hostname} />
-				<Header>
-					<Logo />
-					{!agencyHome && <SiteSwitcher hostname={hostname} />}
-					<Nav items={nav} />
-					<Stack
-						direction="row"
-						gap={LAYOUT.SM}
-						ml="auto"
-						alignItems="center"
-					>
-						{!agencyHome && hasSites && (
-							<Box display={{ xs: "none", md: "block" }}>
-								<Button
-									variant="outlined"
-									disabled={addWebsite.loading}
-									onClick={() => void addWebsite.add()}
-								>
-									{t("saas.beacon.nav.addWebsite")}
-								</Button>
-							</Box>
-						)}
-						<AccountMenu />
-					</Stack>
-				</Header>
-			</Box>
 			{/* A desktop page fills what is left under the header (see Page); this scrolls only if it cannot fit */}
 			<Box
 				flex={1}
@@ -121,6 +114,37 @@ export const Shell = () => {
 					</Page>
 				</Container>
 			</Box>
+		</Frame>
+	);
+};
+
+// Beacon's pages and Checkmate's monitoring screens on a phone: top bar (sticky on a phone), the page, the phone's tab bar
+export const Frame = ({
+	top,
+	nav,
+	children,
+}: {
+	top: ReactNode;
+	nav: NavItem[];
+	children: ReactNode;
+}) => {
+	const theme = useTheme();
+	return (
+		<Box
+			minHeight="100vh"
+			height={{ md: "100vh" }}
+			display="flex"
+			flexDirection="column"
+			bgcolor={theme.palette.background.default}
+		>
+			<Box
+				position={{ xs: "sticky", md: "static" }}
+				top={0}
+				zIndex={theme.zIndex.appBar}
+			>
+				{top}
+			</Box>
+			{children}
 			<Nav
 				items={nav}
 				phone
