@@ -12,7 +12,7 @@ export const auditLogRoutes: RouteTable<IAuditLogController> = {
 			method: "get",
 			path: "/",
 			handler: "getAuditLogs",
-			summary: "Sign-ins and changes, newest first: the caller's team (admin), or every team (superadmin)",
+			summary: "Website changes, newest first: the caller's team (admin), or every team (superadmin)",
 			roles: ["admin", "superadmin"],
 			query: getAuditLogsQueryValidation,
 			response: auditLogsPageSchema,

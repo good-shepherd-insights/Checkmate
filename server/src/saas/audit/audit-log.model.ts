@@ -33,4 +33,3 @@ const AuditLogModel = model<AuditLogDocument>("AuditLog", AuditLogSchema);
 
 export type { AuditLogDocument };
 export { AuditLogModel };
-export default AuditLogModel;

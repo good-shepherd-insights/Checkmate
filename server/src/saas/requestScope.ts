@@ -28,7 +28,7 @@ const operatorOnly: RequestHandler = (req, _res, next) => {
 };
 
 // shortcut: the default in-memory store counts per process; use a shared store before running several API processes
-export const teamRateLimitKey = (req: Request): string => `team:${req.user?.teamId}`;
+const teamRateLimitKey = (req: Request): string => `team:${req.user?.teamId}`;
 const teamApiLimiter = rateLimit({
 	windowMs: MS_PER_MINUTE,
 	limit: () => saasConfig.teamApiLimitPerMinute,

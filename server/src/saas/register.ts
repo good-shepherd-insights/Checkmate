@@ -6,7 +6,7 @@ import { tenantScope } from "@/saas/tenantScope.plugin.js";
 import { paidTypeGate } from "@/saas/customers/paidTypeGate.plugin.js";
 import { referenceGuard } from "@/saas/referenceGuard.plugin.js";
 
-export const registerSaasPlugins = () => {
+const registerSaasPlugins = () => {
 	mongoose.plugin(tenantScope);
 	mongoose.plugin(referenceGuard);
 	mongoose.plugin(

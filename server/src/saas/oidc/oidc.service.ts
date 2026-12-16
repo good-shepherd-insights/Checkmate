@@ -23,7 +23,6 @@ const MONGO_DUPLICATE_KEY = 11000;
 type PendingSignIn = { state: string; nonce: string; verifier: string };
 
 export interface IOidcService {
-	isEnabled(): boolean;
 	start(): Promise<{ redirectTo: string; pending: string }>;
 	finish(callbackQuery: string, pending: string | undefined): Promise<{ token: string; idToken: string }>;
 	logoutUrl(): Promise<string | null>;
@@ -55,8 +54,6 @@ export class OidcService implements IOidcService {
 	) {
 		this.logger = logger.child({ service: SERVICE_NAME });
 	}
-
-	isEnabled = () => this.oidcConfig !== null;
 
 	private oidc = (): OidcConfig => {
 		const config = this.oidcConfig;
