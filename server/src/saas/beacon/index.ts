@@ -47,7 +47,7 @@ export const mountBeacon = (
 	operator: Router | null // the operator API's router, its token already checked
 ) => {
 	const beacon = createBeaconClient(config.beacon);
-	const zitadel = createZitadelClient(config.zitadel);
+	const zitadel = createZitadelClient(config.zitadel, services.logger);
 	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon`);
 	const agency = createAgency(customers, zitadel, beacon, services);
 

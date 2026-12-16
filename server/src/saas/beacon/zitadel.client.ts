@@ -2,6 +2,7 @@ import type { SaasConfig } from "@/saas/config.js";
 import { answeredStatus, callJson } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
+import type { ILogger } from "@/utils/logger/logger.js";
 
 const ADMIN_ROLE = "admin";
 
@@ -17,7 +18,7 @@ type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string 
  * Zitadel owns every customer (an organization), its people and their roles; the dashboard keeps none of it.
  * Its token is a service user that may create organizations and grant the Checkmate project to them.
  */
-export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
+export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogger) => {
 	const call = <T>(path: string, body?: unknown, orgId?: string, method = body === undefined ? "GET" : "POST") => {
 		if (!config) throw new AppError(saasErrors.notConfigured, { message: "Zitadel is not set up", service: "zitadel" });
 		return callJson<T>("Zitadel", `${config.url}${path}`, {
@@ -48,7 +49,10 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
 			if (!signIn) await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
 		} catch (error) {
-			await call(`/v2/users/${userId}`, undefined, undefined, "DELETE").catch(() => undefined); // a retry must not hit the duplicate email
+			// a retry must not hit the duplicate email
+			await call(`/v2/users/${userId}`, undefined, undefined, "DELETE").catch((err: unknown) =>
+				logger.error({ err, userId, orgId }, "Removing a half-made user failed")
+			);
 			throw error;
 		}
 		return userId;
@@ -70,7 +74,7 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 			return name;
 		},
 
-		// A new customer's organization; agency.ts's addCustomer sets it up, links it last, and deletes it on any failure
+		// A new customer's organization; agency.ts's addCustomer links it, sets it up, and deletes it on any failure
 		createOrg: async (name: string) => {
 			try {
 				return (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId;

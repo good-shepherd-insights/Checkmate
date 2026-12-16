@@ -92,21 +92,22 @@ export const createAgency = (
 	};
 
 	/**
-	 * A new customer: its Zitadel organization made ready (wording, project grant, first admin), then linked to a team.
-	 * Linked last, and any failure deletes the organization, so a customer is never half-made and a retry starts clean.
+	 * A new customer: its Zitadel organization linked to a team, then made ready (wording, project grant, first admin).
+	 * The admin's email goes out last, and any failure deletes both, so a customer is never half-made and a retry starts clean.
 	 */
 	const addCustomer = async (name: string, admin: Person, link: (orgId: string) => Promise<Customer>, signIn?: SignIn) => {
 		// checked first: the admin's step would fail on it after the organization exists
 		if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
 		const orgId = await zitadel.createOrg(name);
 		try {
-			const userId = await zitadel.setUp(orgId, admin, signIn);
-			return { customer: await runAsSystem(() => link(orgId)), userId };
+			const customer = await runAsSystem(() => link(orgId));
+			return { customer, userId: await zitadel.setUp(orgId, admin, signIn) };
 		} catch (error) {
 			await runAsSystem(() => customers.remove(orgId)).catch((err: unknown) =>
 				services.logger.warn({ err, orgId }, "Removing a half-made customer failed")
 			);
-			await zitadel.deleteOrg(orgId).catch((err: unknown) => services.logger.warn({ err, orgId }, "Removing a half-made organization failed"));
+			// left behind, its name and the admin's email stay taken until someone deletes it by hand
+			await zitadel.deleteOrg(orgId).catch((err: unknown) => services.logger.error({ err, orgId }, "Removing a half-made organization failed"));
 			throw error;
 		}
 	};
