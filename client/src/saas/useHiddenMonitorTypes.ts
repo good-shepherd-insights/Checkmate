@@ -42,6 +42,7 @@ const HOSTED_HIDDEN = [
 	"poweredBy",
 	"account/password", // sign-in is the provider's
 	"account/team", // people join through Beacon's Team and Clients
+	"customDomain", // status pages: off until a domain's ownership is checked (server/src/saas/lockedFields.plugin.ts)
 ];
 const OPERATOR_ONLY = [
 	"logs",
