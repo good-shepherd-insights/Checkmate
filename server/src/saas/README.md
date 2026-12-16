@@ -29,6 +29,8 @@ These are the only upstream files this mode touches; the client's own code lives
 | `client/src/Pages/Settings/index.tsx`                                 | hides the installation's tabs from customers, and Checkmate's About box                                                                      |
 | `client/src/Pages/StatusPage/Status/themes/shared/BaseStatusPage.tsx` | hides the "Powered by Checkmate" footer                                                                                                      |
 | `client/src/Components/design-elements/Table.tsx`                     | a phone card's value wraps or ellipsizes inside the card, so a long email or URL never widens the page                                       |
+| `server/src/api/middleware/handleErrors.ts`                           | an unexpected error answers "Server error"; its own text (a database message) stays in the log                                               |
+| `client/src/Hooks/UseApi.ts`                                          | `useDelete` shows the server's `msg`, as the other hooks do, not "Request failed with status code …"                                         |
 
 ## What it does
 

@@ -22,5 +22,7 @@ client/src/Pages/NotFound/index.tsx
 client/src/Pages/Settings/index.tsx
 client/src/Pages/StatusPage/Status/themes/shared/BaseStatusPage.tsx
 client/src/Components/design-elements/Table.tsx
+server/src/api/middleware/handleErrors.ts
+client/src/Hooks/UseApi.ts
 .github/saas-upstream-allowlist.txt
 .github/workflows/check-saas-footprint.yml
