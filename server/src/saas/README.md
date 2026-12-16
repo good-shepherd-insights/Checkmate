@@ -39,6 +39,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `server/src/api/middleware/handleErrors.ts`                           | an unexpected error answers "Server error"; its own text (a database message) stays in the log                                               |
 | `client/src/Hooks/UseApi.ts`                                          | `useDelete` shows the server's `msg`, as the other hooks do, not "Request failed with status code …"                                         |
 | `server/test/unit/saas/oidcService.test.ts`                           | new, not a change: Jest only reads `server/test`; sign-in refuses an email the provider has not verified                                     |
+| `server/test/unit/saas/siteOwnership.test.ts`                         | new, not a change: Jest only reads `server/test`; a website is served only to the team that owns it                                          |
 
 ## What it does
 
