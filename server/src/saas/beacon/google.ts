@@ -77,14 +77,14 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 
 	// shortcut: access tokens, page inspections, properties and site summaries live in this process's memory; a restart fetches them again
 	const accessTokens = new Map<string, { token: string; until: number }>();
-	const inspections = new Map<string, { page: Inspection; until: number }>();
+	const inspections: Remembered = new Map();
 	const properties: Remembered = new Map();
 	const summaries: Remembered = new Map();
 
-	// Another Google account may see other properties: connecting or disconnecting drops everything kept for the team
+	// Another Google account may see other properties and pages: connecting or disconnecting drops everything kept for the team
 	const forget = (teamId: string) => {
 		accessTokens.delete(teamId);
-		for (const map of [properties, summaries]) for (const key of map.keys()) if (key.startsWith(`${teamId}:`)) map.delete(key);
+		for (const map of [properties, summaries, inspections]) for (const key of map.keys()) if (key.startsWith(`${teamId}:`)) map.delete(key);
 	};
 
 	const accessToken = async (teamId: string) => {
@@ -126,27 +126,23 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
 	// Each page's answer is cached on its own, so a changed page list asks Google only about the new pages
-	const inspect = async (teamId: string, property: string, hostname: string, paths: string[]) => {
-		const key = (path: string) => `${teamId}:${hostname}${path}`;
-		const fresh = (path: string) => (inspections.get(key(path))?.until ?? 0) > Date.now();
-		const missing = paths.filter((path) => !fresh(path));
-		await inBatches(missing, INSPECT_CONCURRENCY, async (path) => {
-			const { inspectionResult } = await gsc<{ inspectionResult?: { indexStatusResult?: Record<string, string> } }>(teamId, INSPECT_URL, {
-				inspectionUrl: `https://${hostname}${path}`,
-				siteUrl: property,
-			});
-			const r = inspectionResult?.indexStatusResult ?? {};
-			const page = {
-				path,
-				verdict: r.verdict ?? null,
-				coverage: r.coverageState ?? null,
-				lastCrawl: r.lastCrawlTime ?? null,
-				crawledAs: r.crawledAs ?? null,
-			};
-			inspections.set(key(path), { page, until: Date.now() + INSPECT_TTL_MS });
-		});
-		return paths.map((path) => (inspections.get(key(path)) as { page: Inspection }).page);
-	};
+	const inspect = (teamId: string, property: string, hostname: string, paths: string[]) =>
+		inBatches(paths, INSPECT_CONCURRENCY, (path) =>
+			remember(inspections, `${teamId}:${hostname}${path}`, INSPECT_TTL_MS, async (): Promise<Inspection> => {
+				const { inspectionResult } = await gsc<{ inspectionResult?: { indexStatusResult?: Record<string, string> } }>(teamId, INSPECT_URL, {
+					inspectionUrl: `https://${hostname}${path}`,
+					siteUrl: property,
+				});
+				const r = inspectionResult?.indexStatusResult ?? {};
+				return {
+					path,
+					verdict: r.verdict ?? null,
+					coverage: r.coverageState ?? null,
+					lastCrawl: r.lastCrawlTime ?? null,
+					crawledAs: r.crawledAs ?? null,
+				};
+			})
+		);
 
 	const router = Router();
 	const teamOf = (req: Parameters<RequestHandler>[0]) => String(req.user?.teamId);
