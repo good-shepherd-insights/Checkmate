@@ -40,6 +40,8 @@ const HOSTED_HIDDEN = [
 	"whatsNew",
 	"notFoundDrawing",
 	"poweredBy",
+	"account/password", // sign-in is the provider's
+	"account/team", // people join through Beacon's Team and Clients
 ];
 const OPERATOR_ONLY = [
 	"logs",

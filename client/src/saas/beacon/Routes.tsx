@@ -141,6 +141,14 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 				</MonitoringPhone>
 			</ProtectedRoute>
 		);
+	// upstream's Account screens have nothing to do here (provider sign-in, no invites): Beacon's own instead
+	if (under(pathname, ["/account"]))
+		return (
+			<Navigate
+				to={under(pathname, ["/account/team"]) ? "/beacon/team" : "/beacon/profile"}
+				replace
+			/>
+		);
 	if (pathname === "/beacon" || pathname.startsWith("/beacon/"))
 		return (
 			<ProtectedRoute>

@@ -44,7 +44,9 @@ export const Sidebar = () => {
 		...group,
 		items: group.items.filter((item) => !hiddenSections.has(item.path)),
 	}));
-	const accountMenu = getAccountMenu(t, userRoles);
+	const accountMenu = getAccountMenu(t, userRoles).filter(
+		(item) => !hiddenSections.has(item.path)
+	);
 
 	useEffect(() => {
 		dispatch(setCollapsed({ collapsed: isSmall }));
