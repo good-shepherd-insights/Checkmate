@@ -241,12 +241,15 @@ export const Google = () => {
 								{
 									id: "sitemap",
 									content: t("saas.beacon.google.sitemap"),
-									render: (s) => s.path,
+									// a full address has no spaces: it wraps anywhere, so all four columns fit the card
+									render: (s) => <Box sx={{ overflowWrap: "anywhere" }}>{s.path}</Box>,
 								},
 								{
 									align: "left",
 									id: "lastRead",
-									content: t("saas.beacon.google.lastRead"),
+									content: (
+										<Box whiteSpace="normal">{t("saas.beacon.google.lastRead")}</Box>
+									),
 									render: (s) =>
 										s.pending
 											? t("saas.beacon.google.pending")
