@@ -4,6 +4,7 @@ import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
 const ADMIN_ROLE = "admin";
+const ORG_NAME_TTL_MS = 5 * 60_000;
 
 export type Member = { userId: string; name: string; email: string; admin: boolean };
 // A person as they typed themselves in: Zitadel requires both names, and none is ever made up
@@ -44,9 +45,18 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 		return userId;
 	};
 
+	// shortcut: per process and never evicted (one entry per customer); a rename shows within ORG_NAME_TTL_MS
+	const orgNames = new Map<string, { name: string | null; until: number }>();
+
 	return {
-		orgName: async (orgId: string) =>
-			(await call<{ result?: { name: string }[] }>("/v2/organizations/_search", { queries: [{ idQuery: { id: orgId } }] })).result?.[0]?.name ?? null,
+		orgName: async (orgId: string) => {
+			const cached = orgNames.get(orgId);
+			if (cached && cached.until > Date.now()) return cached.name;
+			const found = await call<{ result?: { name: string }[] }>("/v2/organizations/_search", { queries: [{ idQuery: { id: orgId } }] });
+			const name = found.result?.[0]?.name ?? null;
+			orgNames.set(orgId, { name, until: Date.now() + ORG_NAME_TTL_MS });
+			return name;
+		},
 
 		// A new customer's organization. Link it before setUp, so a failed step there never leaves it unlinked
 		createOrg: async (name: string) => (await call<{ organizationId: string }>("/v2/organizations", { name })).organizationId,
