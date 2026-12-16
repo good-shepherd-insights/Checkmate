@@ -115,18 +115,16 @@ export const createSetup = (
 
 	// Turns on what a site is missing (uptime monitor with its alert, PageSpeed) and marks it live; run inside runAsTeam
 	const provision = async (site: SiteDocument & { _id: unknown }, teamId: string, userId: string) => {
-		let monitorId = site.monitorId ? String(site.monitorId) : null;
-		if (!monitorId) {
-			monitorId = await turnOnMonitor(teamId, userId, site.hostname);
+		if (!site.monitorId) {
+			const monitorId = await turnOnMonitor(teamId, userId, site.hostname);
 			// kept now, so a later step failing and a retry never makes a second monitor and alert
 			await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
 		}
-		let pagespeedMonitorId = site.pagespeedMonitorId ? String(site.pagespeedMonitorId) : null;
-		if (!pagespeedMonitorId) {
-			pagespeedMonitorId = await turnOnPageSpeed(teamId, userId, site.hostname);
+		if (!site.pagespeedMonitorId) {
+			const pagespeedMonitorId = await turnOnPageSpeed(teamId, userId, site.hostname);
 			await SiteModel.updateOne({ _id: site._id }, { $set: { pagespeedMonitorId } });
 		}
-		await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
+		await SiteModel.updateOne({ _id: site._id }, { $set: { state: "live" }, $unset: { failure: 1 } });
 	};
 
 	// shortcut: per-process lock, one API process; claim the ConnectSession in Mongo (findOneAndUpdate) before running more
