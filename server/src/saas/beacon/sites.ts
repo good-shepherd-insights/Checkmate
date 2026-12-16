@@ -21,7 +21,7 @@ const settingsBody = z
 			.object({
 				hours: z.number().min(1).max(8760),
 				rules: z
-					.array(z.object({ prefix: z.string().startsWith("/"), hours: z.number().min(1).max(8760) }))
+					.array(z.object({ prefix: z.string().startsWith("/").max(2048), hours: z.number().min(1).max(8760) }))
 					.max(100)
 					.optional(),
 			})
