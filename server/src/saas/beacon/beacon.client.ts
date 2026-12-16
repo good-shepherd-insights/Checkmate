@@ -1,5 +1,5 @@
 import type { SaasConfig } from "@/saas/config.js";
-import { callJson } from "@/saas/beacon/http.js";
+import { callJson, remember, type Remembered } from "@/saas/beacon/http.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -28,3 +28,13 @@ export const createBeaconClient = (config: SaasConfig["beacon"]) => {
 };
 
 export type BeaconClient = ReturnType<typeof createBeaconClient>;
+
+const CRAWLER_TTL_MS = 10 * 60_000; // daily counts: this only spares Beacon the same report on every visit
+
+// One team's crawler report for a site and range, kept 10 minutes; shared by the site's pages and the agency's client list
+export const createCrawlerReports = (beacon: BeaconClient) => {
+	const kept: Remembered = new Map();
+	return (teamId: string, hostname: string, days: number) =>
+		remember(kept, `${teamId}:${hostname}:${days}`, CRAWLER_TTL_MS, () => beacon.crawlers(hostname, days));
+};
+export type CrawlerReports = ReturnType<typeof createCrawlerReports>;

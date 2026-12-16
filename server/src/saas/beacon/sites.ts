@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
-import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
+import type { BeaconClient, CrawlerReports } from "@/saas/beacon/beacon.client.js";
 import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
 import { alertName, type Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
@@ -35,7 +35,7 @@ const settingsBody = z
  * (saas_sites runs under the tenant guard), so every Beacon read and write below is on one of the caller's own sites.
  * Another team's site answers the same 404 as a site that doesn't exist.
  */
-export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Agency, services: ApiServices) => {
+export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports, setup: Setup, agency: Agency, services: ApiServices) => {
 	const router = Router();
 
 	const owned = (req: Request) => ownedHostname(hostParam.parse(req.params).hostname);
@@ -65,7 +65,7 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 	router.get("/:hostname/renders", async (req, res) => send(res, await beacon.renders(await owned(req))));
 	router.get("/:hostname/crawlers", async (req, res) => {
 		const hostname = await owned(req);
-		send(res, await beacon.crawlers(hostname, daysQuery.parse(req.query).days));
+		send(res, await crawlers(String(req.user?.teamId), hostname, daysQuery.parse(req.query).days));
 	});
 
 	router.post("/:hostname/purge", requireAdmin, async (req, res) => send(res, await beacon.purge(await owned(req)), "Cache cleared"));

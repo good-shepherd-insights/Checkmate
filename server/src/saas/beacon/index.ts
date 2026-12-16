@@ -6,7 +6,7 @@ import type { AuthMiddlewareLookup } from "@/api/routes/buildRouter.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { createAgency } from "@/saas/beacon/agency.js";
-import { createBeaconClient } from "@/saas/beacon/beacon.client.js";
+import { createBeaconClient, createCrawlerReports } from "@/saas/beacon/beacon.client.js";
 import { createGoogle } from "@/saas/beacon/google.js";
 import { createSetup } from "@/saas/beacon/setup.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
@@ -49,7 +49,8 @@ export const mountBeacon = (
 	const beacon = createBeaconClient(config.beacon);
 	const zitadel = createZitadelClient(config.zitadel, services.logger);
 	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon`);
-	const agency = createAgency(customers, zitadel, beacon, services);
+	const crawlers = createCrawlerReports(beacon);
+	const agency = createAgency(customers, zitadel, crawlers, services);
 
 	// connect's events: no sign-in but connect's signature; only the session id is used, the rest is read back from connect
 	app.post("/api/v1/saas/connect/webhook", async (req, res) => {
@@ -63,7 +64,7 @@ export const mountBeacon = (
 	const google = createGoogle(config.google, services);
 	app.get("/api/v1/saas/google/callback", google.callback);
 	app.use("/api/v1/saas/google", auth.jwt, google.router);
-	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, setup, agency, services));
+	app.use("/api/v1/saas/sites", auth.jwt, createSitesRouter(beacon, crawlers, setup, agency, services));
 	app.use("/api/v1/saas", Router().use(["/me", "/agency", "/team"], auth.jwt), agency.router);
 
 	if (!operator) return;

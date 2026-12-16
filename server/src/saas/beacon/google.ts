@@ -8,7 +8,7 @@ import type { SaasConfig } from "@/saas/config.js";
 import { ownedHostname } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsTeam } from "@/saas/tenantContext.js";
-import { callJson, requireAdmin, send } from "@/saas/beacon/http.js";
+import { callJson, inBatches, remember, requireAdmin, send, type Remembered } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 
 const SERVICE_NAME = "google";
@@ -78,17 +78,9 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	// shortcut: access tokens, page inspections, properties and site summaries live in this process's memory; a restart fetches them again
 	const accessTokens = new Map<string, { token: string; until: number }>();
 	const inspections = new Map<string, { page: Inspection; until: number }>();
-	const properties = new Map<string, { value: unknown; until: number }>();
-	const summaries = new Map<string, { value: unknown; until: number }>();
+	const properties: Remembered = new Map();
+	const summaries: Remembered = new Map();
 
-	// A failed load throws before anything is kept, so an error is asked again on the next visit
-	const remember = async <T>(map: Map<string, { value: unknown; until: number }>, key: string, load: () => Promise<T>): Promise<T> => {
-		const hit = map.get(key);
-		if (hit && hit.until > Date.now()) return hit.value as T;
-		const value = await load();
-		map.set(key, { value, until: Date.now() + SUMMARY_TTL_MS });
-		return value;
-	};
 	// Another Google account may see other properties: connecting or disconnecting drops everything kept for the team
 	const forget = (teamId: string) => {
 		accessTokens.delete(teamId);
@@ -123,7 +115,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 
 	// The Search Console property for a hostname: the domain property, or the site's own URL
 	const propertyOf = (teamId: string, hostname: string) =>
-		remember(properties, `${teamId}:${hostname}`, async () => {
+		remember(properties, `${teamId}:${hostname}`, SUMMARY_TTL_MS, async () => {
 			const { siteEntry = [] } = await gsc<{ siteEntry?: { siteUrl: string }[] }>(teamId, `${GSC_URL}/sites`);
 			const wanted = [`sc-domain:${hostname}`, `https://${hostname}/`, `https://www.${hostname}/`, `http://${hostname}/`];
 			const found = wanted.find((url) => siteEntry.some((s) => s.siteUrl === url));
@@ -138,25 +130,21 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 		const key = (path: string) => `${teamId}:${hostname}${path}`;
 		const fresh = (path: string) => (inspections.get(key(path))?.until ?? 0) > Date.now();
 		const missing = paths.filter((path) => !fresh(path));
-		for (let i = 0; i < missing.length; i += INSPECT_CONCURRENCY) {
-			await Promise.all(
-				missing.slice(i, i + INSPECT_CONCURRENCY).map(async (path) => {
-					const { inspectionResult } = await gsc<{ inspectionResult?: { indexStatusResult?: Record<string, string> } }>(teamId, INSPECT_URL, {
-						inspectionUrl: `https://${hostname}${path}`,
-						siteUrl: property,
-					});
-					const r = inspectionResult?.indexStatusResult ?? {};
-					const page = {
-						path,
-						verdict: r.verdict ?? null,
-						coverage: r.coverageState ?? null,
-						lastCrawl: r.lastCrawlTime ?? null,
-						crawledAs: r.crawledAs ?? null,
-					};
-					inspections.set(key(path), { page, until: Date.now() + INSPECT_TTL_MS });
-				})
-			);
-		}
+		await inBatches(missing, INSPECT_CONCURRENCY, async (path) => {
+			const { inspectionResult } = await gsc<{ inspectionResult?: { indexStatusResult?: Record<string, string> } }>(teamId, INSPECT_URL, {
+				inspectionUrl: `https://${hostname}${path}`,
+				siteUrl: property,
+			});
+			const r = inspectionResult?.indexStatusResult ?? {};
+			const page = {
+				path,
+				verdict: r.verdict ?? null,
+				coverage: r.coverageState ?? null,
+				lastCrawl: r.lastCrawlTime ?? null,
+				crawledAs: r.crawledAs ?? null,
+			};
+			inspections.set(key(path), { page, until: Date.now() + INSPECT_TTL_MS });
+		});
 		return paths.map((path) => (inspections.get(key(path)) as { page: Inspection }).page);
 	};
 
@@ -210,7 +198,7 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 	router.get("/sites/:hostname", async (req, res) => {
 		const teamId = teamOf(req);
 		const hostname = await ownedHostname(String(req.params.hostname));
-		const summary = await remember(summaries, `${teamId}:${hostname}`, async () => {
+		const summary = await remember(summaries, `${teamId}:${hostname}`, SUMMARY_TTL_MS, async () => {
 			const property = await propertyOf(teamId, hostname);
 			const range = { startDate: day(SEARCH_DAYS), endDate: day(0), dataState: "all" };
 			const [totals, top, sitemaps] = await Promise.all([

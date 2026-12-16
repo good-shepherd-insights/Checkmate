@@ -3,16 +3,16 @@ import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import { usePatch } from "@/Hooks/UseApi";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
-import { useMonitor, useNotifications, useSite } from "@/saas/beacon/api";
+import { useMonitorConfig, useNotifications, useSite } from "@/saas/beacon/api";
 import { EmailForm, TeamCard } from "@/saas/beacon/team";
-import { Card, Note, PageHead, RANGES, Row } from "@/saas/beacon/ui";
+import { Card, Note, PageHead, Row } from "@/saas/beacon/ui";
 
 // Where the website's down alerts go, and who is on the account. Changes are for admins.
 export const Settings = () => {
 	const { t } = useTranslation();
 	const isAdmin = useIsAdmin();
 	const { site } = useSite();
-	const monitor = useMonitor(site?.monitorId, RANGES[0]).data?.monitorData.monitor;
+	const monitor = useMonitorConfig(site?.monitorId).data;
 	const { data: channels, refetch } = useNotifications();
 	const { patch } = usePatch();
 	const [editing, setEditing] = useState(false);

@@ -37,3 +37,21 @@ export const send = (res: ExpressResponse, data: unknown, msg = "OK") => res.jso
 
 // Changes on Beacon routes are for a team's admins (and the operator), as on Checkmate's own routes
 export const requireAdmin = isAllowed(["admin", "superadmin"]);
+
+// shortcut: per process, and an expired entry is replaced on its next read but never swept; keys are bounded by team × site (× range for crawler reports)
+// A failed load throws before anything is kept, so an error is asked again on the next visit
+export type Remembered = Map<string, { value: unknown; until: number }>;
+export const remember = async <T>(map: Remembered, key: string, ttlMs: number, load: () => Promise<T>): Promise<T> => {
+	const hit = map.get(key);
+	if (hit && hit.until > Date.now()) return hit.value as T;
+	const value = await load();
+	map.set(key, { value, until: Date.now() + ttlMs });
+	return value;
+};
+
+// Runs fn on every item, at most `size` at a time, keeping the items' order
+export const inBatches = async <T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> => {
+	const out: R[] = [];
+	for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+	return out;
+};

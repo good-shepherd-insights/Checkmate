@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
 import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { ApiServices } from "@/config/services.api.js";
-import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
+import type { CrawlerReports } from "@/saas/beacon/beacon.client.js";
 import { SiteModel } from "@/saas/beacon/site.model.js";
 import type { Person, SignIn, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
@@ -12,12 +12,13 @@ import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
 import { saasConfig } from "@/saas/config.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
-import { requireAdmin, send } from "@/saas/beacon/http.js";
+import { inBatches, requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 import { MS_PER_HOUR } from "@/utils/time.js";
 
 const SERVICE_NAME = "beaconAgency";
 const CRAWLER_DAYS = 30;
+const CLIENT_CONCURRENCY = 4; // websites (or client names) read at once for the client list
 
 // An agency user working in a client's team carries their own team as homeTeamId; everyone else works in their own
 type SessionUser = NonNullable<Request["user"]> & { homeTeamId?: string };
@@ -58,37 +59,50 @@ const visits = (report: Crawlers) => report.daily.reduce((sum, day) => sum + Obj
 export const createAgency = (
 	customers: CustomersRepository,
 	zitadel: ZitadelClient,
-	beacon: BeaconClient,
+	crawlerReports: CrawlerReports,
 	services: Pick<ApiServices, "monitorService" | "settingsService" | "logger">
 ) => {
-	const home = (req: Request): Promise<Customer | null> => runAsSystem(() => customers.findByTeam(homeTeamOf(req)));
+	// requireAgency and the handler both ask: the caller's own customer is read once per request
+	const homes = new WeakMap<Request, Promise<Customer | null>>();
+	const home = (req: Request): Promise<Customer | null> => {
+		const own = homes.get(req) ?? runAsSystem(() => customers.findByTeam(homeTeamOf(req)));
+		homes.set(req, own);
+		return own;
+	};
 	const agencyOf = (customer: Customer | null) => customer?.enabledFeatures.includes("agency") ?? false;
 	const requireAgency: RequestHandler = async (req, _res, next) =>
 		next(agencyOf(await home(req)) ? undefined : new AppError(saasErrors.agencyOnly, { service: SERVICE_NAME }));
 
-	// One client row: its websites, each with its monitor's state and 30 days of uptime and crawler visits, read live
-	const clientRow = async (client: Customer) => {
-		const sites = await runAsTeam(client.teamId, () => SiteModel.find({ state: "live" }, { hostname: 1, monitorId: 1 }).lean());
-		const websites = await Promise.all(
-			sites.map(async (site) => {
-				const [uptime, crawlers] = await Promise.all([
-					site.monitorId
-						? runAsTeam(client.teamId, () =>
-								services.monitorService.getUptimeDetailsById({ teamId: client.teamId, monitorId: String(site.monitorId), dateRange: "month" })
-							).then(
-								(d) => ({ status: d.monitorData.monitor.status, uptime: d.monitorData.groupedUptimePercentage }),
-								() => null
-							)
-						: null,
-					beacon.crawlers(site.hostname ?? "", CRAWLER_DAYS).then(
-						(r) => visits(r as Crawlers),
-						() => null
-					),
-				]);
-				return { hostname: site.hostname, status: uptime?.status ?? null, uptime: uptime?.uptime ?? null, crawlerVisits: crawlers };
-			})
+	// The client rows: each client's websites, each with its monitor's state and 30 days of uptime (read live) and crawler visits
+	const clientRows = async (clients: Customer[]) => {
+		const teamIds = clients.map((client) => client.teamId);
+		const sites = await runAsSystem(() =>
+			SiteModel.find({ teamId: { $in: teamIds }, state: "live" }, { teamId: 1, hostname: 1, monitorId: 1 }).lean()
 		);
-		return { teamId: client.teamId, name: await zitadel.orgName(client.externalId), websites };
+		const websites = await inBatches(sites, CLIENT_CONCURRENCY, async (site) => {
+			const teamId = String(site.teamId);
+			const [uptime, crawlers] = await Promise.all([
+				site.monitorId
+					? runAsTeam(teamId, () =>
+							services.monitorService.getUptimeDetailsById({ teamId, monitorId: String(site.monitorId), dateRange: "month" })
+						).then(
+							(d) => ({ status: d.monitorData.monitor.status, uptime: d.monitorData.groupedUptimePercentage }),
+							() => null
+						)
+					: null,
+				crawlerReports(teamId, site.hostname ?? "", CRAWLER_DAYS).then(
+					(r) => visits(r as Crawlers),
+					() => null
+				),
+			]);
+			return { teamId, hostname: site.hostname, status: uptime?.status ?? null, uptime: uptime?.uptime ?? null, crawlerVisits: crawlers };
+		});
+		const names = await inBatches(clients, CLIENT_CONCURRENCY, (client) => zitadel.orgName(client.externalId));
+		return clients.map((client, i) => ({
+			teamId: client.teamId,
+			name: names[i],
+			websites: websites.filter((w) => w.teamId === client.teamId).map(({ teamId: _teamId, ...website }) => website),
+		}));
 	};
 
 	/**
@@ -141,7 +155,7 @@ export const createAgency = (
 	router.get("/agency/clients", requireAgency, async (req, res) => {
 		const own = (await home(req)) as Customer;
 		const clients = await runAsSystem(() => customers.findClients(own.externalId));
-		send(res, await Promise.all(clients.map(clientRow)));
+		send(res, await clientRows(clients));
 	});
 
 	// Add a client: its own Zitadel organization and admin, managed by this agency

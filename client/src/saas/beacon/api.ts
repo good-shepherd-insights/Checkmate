@@ -10,7 +10,11 @@ import { useTranslation } from "react-i18next";
 import { post } from "@/Utils/ApiClient";
 import type { ApiResponse } from "@/Hooks/UseApi";
 import type { User } from "@/Types/User";
-import type { MonitorDetailsResponse, PageSpeedDetailsResponse } from "@/Types/Monitor";
+import type {
+	Monitor,
+	MonitorDetailsResponse,
+	PageSpeedDetailsResponse,
+} from "@/Types/Monitor";
 import type { IncidentsResponse } from "@/Types/Incident";
 import type { Notification } from "@/Types/Notification";
 import type { Range } from "@/saas/beacon/ui";
@@ -80,9 +84,9 @@ export const useSignInStatus = () => {
 		passwordUrl: string | null;
 	}>("/auth/oidc", undefined, {
 		shouldRetryOnError: true, // the app turns retries off
-		dedupingInterval: 0, // or a retry inside the app's 5 s window gets the old failure back
 		onErrorRetry: (err, _key, _config, revalidate, opts) => {
-			if (!notHosted(err)) setTimeout(() => revalidate(opts), 2000);
+			// dedupe off: inside the app's 5 s window a deduped retry gets the old failure back
+			if (!notHosted(err)) setTimeout(() => revalidate({ ...opts, dedupe: false }), 2000);
 		},
 	});
 	return {
@@ -138,6 +142,10 @@ export const useSiteData = <T>(
 	hostname: string | undefined,
 	view: "" | "/renders" | `/crawlers?days=${number}`
 ) => useGet<T>(hostname ? siteApi(hostname, view) : null);
+
+// The monitor alone, without its checks: for its settings
+export const useMonitorConfig = (monitorId: string | null | undefined) =>
+	useGet<Monitor>(monitorId ? `/monitors/${monitorId}` : null);
 
 // The site's uptime monitor, read through Checkmate's own route
 export const useMonitor = (monitorId: string | null | undefined, range: Range) =>
