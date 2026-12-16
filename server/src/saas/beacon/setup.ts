@@ -64,6 +64,7 @@ export const createSetup = (
 					} as unknown as Monitor)
 				).id;
 		let alertId: string | undefined;
+		let madeAlert = false; // only what this run made is removed on failure: a reused monitor or alert may be the team's own
 		try {
 			const left = await NotificationModel.findOne({ teamId, notificationName: alertName(hostname) }, { _id: 1 }).lean();
 			alertId = left ? String(left._id) : undefined;
@@ -77,17 +78,19 @@ export const createSetup = (
 					address: user.email,
 				});
 				alertId = alert.id;
+				madeAlert = true;
 			}
 			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitorId], notificationIds: [alertId], action: "add" });
 		} catch (error) {
 			// a failed cleanup is logged, so the alert step's error is the one connect and the logs see
-			if (alertId)
+			if (madeAlert && alertId)
 				await services.notificationsRepository
 					.deleteById(alertId, teamId)
 					.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made alert failed"));
-			await services.monitorService
-				.deleteMonitor({ teamId, monitorId })
-				.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made monitor failed"));
+			if (!made)
+				await services.monitorService
+					.deleteMonitor({ teamId, monitorId })
+					.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made monitor failed"));
 			throw error;
 		}
 		return monitorId;

@@ -172,9 +172,15 @@ export class OidcService implements IOidcService {
 
 	// One customer = one team, made on its first sign-in. The provider owns the name and role (never superadmin): both are copied on every sign-in.
 	private provision = async (customer: string, sub: string, person: Person, role: UserRole[]): Promise<UserResponse> => {
-		const { teamId } = await this.customersRepository.findOrCreate(customer);
 		const { email, firstName, lastName } = person;
 		const linkedUserId = await this.identitiesRepository.findUserIdBySubject(sub);
+		// checked before the team is made, so a refused first sign-in leaves nothing behind; the duplicate key below covers a race
+		const holder = linkedUserId ? null : await this.usersRepository.findByEmail(email).catch(() => null);
+		if (holder) {
+			this.logger.warn({ holderId: holder.id, holderTeamId: holder.teamId, customer }, "A first sign-in's email is held by another user");
+			throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
+		}
+		const { teamId } = await this.customersRepository.findOrCreate(customer);
 		if (linkedUserId) {
 			const existing = await this.usersRepository.findById(linkedUserId);
 			if (existing.teamId !== teamId) throw new AppError(oidcErrors.otherCustomer, { service: SERVICE_NAME });
@@ -196,8 +202,6 @@ export class OidcService implements IOidcService {
 			});
 		} catch (error: unknown) {
 			if (typeof error === "object" && error !== null && "code" in error && error.code === MONGO_DUPLICATE_KEY) {
-				const holder = await this.usersRepository.findByEmail(email).catch(() => null);
-				this.logger.warn({ holderId: holder?.id, holderTeamId: holder?.teamId, teamId }, "A first sign-in's email is held by another user");
 				throw new AppError(oidcErrors.emailInUse, { service: SERVICE_NAME });
 			}
 			throw error;

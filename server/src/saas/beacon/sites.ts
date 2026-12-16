@@ -7,6 +7,7 @@ import { alertName, type Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
+import { NotificationModel } from "@/domain/notifications/notification.model.js";
 
 const hostParam = z.object({ hostname: z.string().min(1).max(253) });
 // The domain the person typed in Beacon; connect cleans and checks it, then opens with it in its box
@@ -86,14 +87,12 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 		const site = await SiteModel.findOne({ hostname });
 		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
 			if (!monitorId) continue;
-			const removed = await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
+			await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
 				if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
-				return null;
 			});
-			// deleteMonitor leaves notifications: remove the site's down alert, not ones the team added
-			for (const alert of await services.notificationsRepository.findNotificationsByIds(removed?.notifications ?? []))
-				if (alert.notificationName === alertName(hostname)) await services.notificationsRepository.deleteById(alert.id, teamId);
 		}
+		// deleteMonitor leaves notifications: remove the site's down alert by its name (found on a retry too), not ones the team added
+		await NotificationModel.deleteOne({ teamId, notificationName: alertName(hostname) });
 		await SiteModel.deleteOne({ hostname });
 		send(res, { hostname }, "Website removed");
 	});

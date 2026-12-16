@@ -83,7 +83,8 @@ export const mountBeacon = (
 				{ hostname },
 				{
 					$setOnInsert: { teamId: customer.teamId, hostname },
-					$set: { state: "live", ...(monitorId && { monitorId }), ...(pagespeedMonitorId && { pagespeedMonitorId }) },
+					// with userId, provision turns on what is missing and is what marks the site live
+					$set: { state: userId ? "connecting" : "live", ...(monitorId && { monitorId }), ...(pagespeedMonitorId && { pagespeedMonitorId }) },
 				},
 				{ upsert: true, new: true }
 			)
@@ -100,7 +101,11 @@ export const mountBeacon = (
 	});
 	operator.put("/customers/:externalId/agency", async (req, res) => {
 		const { agencyExternalId } = linkAgencyBody.parse(req.body);
-		const customer = await runAsSystem(() => customers.setAgency(String(req.params.externalId), agencyExternalId));
+		const externalId = String(req.params.externalId);
+		const agency = await runAsSystem(() => customers.find(agencyExternalId));
+		if (!agency?.enabledFeatures.includes("agency") || agencyExternalId === externalId)
+			throw new AppError(saasErrors.customerNotFound, { message: "No such agency", service: "beaconOperator" });
+		const customer = await runAsSystem(() => customers.setAgency(externalId, agencyExternalId));
 		res.json({ success: true, msg: "Agency linked", data: customer });
 	});
 };
