@@ -6,16 +6,24 @@ Everything that turns Checkmate into a multi-customer service lives in this fold
 
 These are the only upstream files this mode touches; the client's own code lives in `client/src/saas`. Keep it that way: add new behaviour here, not in upstream files.
 
-| File                                              | Hook                                                                                                                                         |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server/src/index.ts`                             | `import "@/saas/register.js"` before any model, so the model plugins reach every model; `saas.runStartup(startApp)` runs startup as system   |
-| `server/src/config/routes.ts`                     | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                               |
-| `server/src/config/services.worker.ts`            | `saas.scopeJobHandlers({...})` around the job handler map                                                                                    |
-| `server/package.json`, `server/package-lock.json` | the `openid-client` dependency                                                                                                               |
-| `client/src/Pages/CreateMonitor/index.tsx`        | `useHiddenMonitorTypes()` filters paid types the team has not switched on                                                                    |
-| `client/src/Components/sidebar/index.tsx`         | `useHiddenSections()` hides paid sections and, for customers, the installation's logs                                                        |
-| `client/src/Pages/Dashboard/index.tsx`            | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                    |
-| `client/src/App.tsx`                              | `useSaasTheme()` gives every screen style C in hosted mode; `<SaasRoutes>` adds `/beacon` around upstream's routes and sends customers there |
+| File                                                                  | Hook                                                                                                                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/src/index.ts`                                                 | `import "@/saas/register.js"` before any model, so the model plugins reach every model; `saas.runStartup(startApp)` runs startup as system   |
+| `server/src/config/routes.ts`                                         | `saas.mount(app, apiServices, authMiddlewareLookup)` before upstream's routers                                                               |
+| `server/src/config/services.worker.ts`                                | `saas.scopeJobHandlers({...})` around the job handler map                                                                                    |
+| `server/package.json`, `server/package-lock.json`                     | the `openid-client` dependency                                                                                                               |
+| `client/src/Pages/CreateMonitor/index.tsx`                            | `useHiddenMonitorTypes()` shows paid types the team has not switched on as locked, "Not on this plan."                                       |
+| `client/src/Components/sidebar/index.tsx`                             | `useHiddenSections()` hides paid sections and, for customers, the installation's logs; Back to Clients replaces the star prompt              |
+| `client/src/Pages/Dashboard/index.tsx`                                | `useHiddenSections()` hides the installation's queue and diagnostics cards from customers                                                    |
+| `client/src/App.tsx`                                                  | `useSaasTheme()` gives every screen style C in hosted mode; `<SaasRoutes>` adds `/beacon` around upstream's routes and sends customers there |
+| `client/src/Components/inputs/forms/FormRadioGroupField.tsx`          | a `disabled` option, for locked paid types                                                                                                   |
+| `client/src/Components/layout/RootLayout.tsx`                         | `MonitoringPhone` gives phones Beacon's tab bar and agency bar in hosted mode                                                                |
+| `client/src/Components/sidebar/Logo.tsx`                              | Beacon's mark and name in place of Checkmate's                                                                                               |
+| `client/src/Components/design-elements/HeaderActions.tsx`             | hides Checkmate's update badge from customers                                                                                                |
+| `client/src/Hooks/useWhatsNew.ts`                                     | skips Checkmate's What's new popup                                                                                                           |
+| `client/src/Pages/NotFound/index.tsx`                                 | a plain title, without Checkmate's drawing                                                                                                   |
+| `client/src/Pages/Settings/index.tsx`                                 | hides the installation's tabs from customers, and Checkmate's About box                                                                      |
+| `client/src/Pages/StatusPage/Status/themes/shared/BaseStatusPage.tsx` | hides the "Powered by Checkmate" footer                                                                                                      |
 
 ## What it does
 
@@ -37,7 +45,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `TEAM_API_LIMIT_PER_MINUTE`      | No                 | Requests a minute for all of one team's users and API keys together (default `1200`). Counted per API process                                                        |
 | `TEAM_INVITES_PER_HOUR`          | No                 | Clients and members one team may invite an hour (default `20`): each answer tells whether an email has an account. Counted per API process                           |
 | `SAAS_OPERATOR_TOKEN`            | No                 | Bearer token for the operator API, at least 32 characters. The API is off without it                                                                                 |
-| `SAAS_SIGNUP_TOKEN`              | No                 | Bearer token the Beacon login sends with Create account and Google sign-up (`POST /api/v1/saas/signup`), at least 32 characters. Sign-up is off without it                              |
+| `SAAS_SIGNUP_TOKEN`              | No                 | Bearer token the Beacon login sends with Create account and Google sign-up (`POST /api/v1/saas/signup`), at least 32 characters. Sign-up is off without it           |
 | `OIDC_ISSUER`                    | No                 | The provider's issuer URL. Turns on sign-in with the provider                                                                                                        |
 | `OIDC_CLIENT_ID`                 | With `OIDC_ISSUER` | Client ID registered at the provider                                                                                                                                 |
 | `OIDC_CLIENT_SECRET`             | No                 | Client secret, for a confidential client                                                                                                                             |

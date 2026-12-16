@@ -338,21 +338,20 @@ export const BaseStatusPage = ({
 				})}
 			</Stack>
 
-			{!hidden.has("poweredBy") && (
-				<Box
-					component="footer"
-					sx={styles.footer}
+			<Box
+				component="footer"
+				sx={styles.footer}
+				display={hidden.has("poweredBy") ? "none" : undefined}
+			>
+				{t("pages.statusPages.footer.poweredBy")}{" "}
+				<a
+					href="https://checkmate.so"
+					target="_blank"
+					rel="noopener noreferrer"
 				>
-					{t("pages.statusPages.footer.poweredBy")}{" "}
-					<a
-						href="https://checkmate.so"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						Checkmate
-					</a>
-				</Box>
-			)}
+					Checkmate
+				</a>
+			</Box>
 			<IncidentModal
 				url={statusPage.url}
 				monitorId={selectedMonitorId}

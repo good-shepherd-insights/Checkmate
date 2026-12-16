@@ -9,5 +9,13 @@ client/src/Pages/CreateMonitor/index.tsx
 client/src/Components/sidebar/index.tsx
 client/src/Pages/Dashboard/index.tsx
 client/src/App.tsx
+client/src/Components/inputs/forms/FormRadioGroupField.tsx
+client/src/Components/layout/RootLayout.tsx
+client/src/Components/sidebar/Logo.tsx
+client/src/Components/design-elements/HeaderActions.tsx
+client/src/Hooks/useWhatsNew.ts
+client/src/Pages/NotFound/index.tsx
+client/src/Pages/Settings/index.tsx
+client/src/Pages/StatusPage/Status/themes/shared/BaseStatusPage.tsx
 .github/saas-upstream-allowlist.txt
 .github/workflows/check-saas-footprint.yml
