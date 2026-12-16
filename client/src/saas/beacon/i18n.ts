@@ -86,7 +86,6 @@ i18n.addResourceBundle(
 					monitor: "Website monitor on",
 					monitorNote: "We check your site every minute and email you if it goes down",
 					pagesNote: "Search and AI crawlers get complete pages",
-					google: "Connect Google",
 					googleNote: "See search clicks and which pages Google indexed",
 					topCrawlers: "Top crawlers",
 					seeAll: "See all",
@@ -115,7 +114,6 @@ i18n.addResourceBundle(
 					lead: "How often your website answered, how fast, and every time it went down.",
 					response: "Average response",
 					checks: "Checks",
-					incidents: "Incidents",
 					perPeriod: "Up and down checks",
 					noChecks: "No checks in this period yet.",
 					barsSummary: "From {{from}} to {{to}}: down in {{down}} of {{total}} periods",
@@ -211,7 +209,6 @@ i18n.addResourceBundle(
 				pagespeed: {
 					lead: "How fast {{hostname}} loads and how well it is built, from Google's Lighthouse test on a {{strategy}}.",
 					strategy: { mobile: "phone", desktop: "computer" },
-					checked: "Last checked {{when}}.",
 					performance: "Performance",
 					accessibility: "Accessibility",
 					bestPractices: "Best practices",

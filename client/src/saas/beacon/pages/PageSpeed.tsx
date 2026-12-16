@@ -71,7 +71,7 @@ export const PageSpeed = () => {
 		<>
 			<PageHead
 				title={t("saas.beacon.nav.pagespeed")}
-				sub={`${lead} ${t("saas.beacon.pagespeed.checked", { when: formatDate(latest.createdAt, "dateTimeShort") })}`}
+				sub={`${lead} ${t("saas.beacon.status.checked", { when: formatDate(latest.createdAt, "dateTimeShort") })}`}
 				actions={
 					<RangePicker
 						value={range}

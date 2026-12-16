@@ -211,7 +211,7 @@ export const Overview = () => {
 							/>
 							<Step
 								state={google?.email ? "done" : "todo"}
-								title={t("saas.beacon.overview.google")}
+								title={t("saas.beacon.google.connect")}
 								note={t("saas.beacon.overview.googleNote")}
 							/>
 						</Stack>

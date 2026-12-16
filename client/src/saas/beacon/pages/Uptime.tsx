@@ -81,7 +81,7 @@ export const Uptime = () => {
 					note={note}
 				/>
 				<Kpi
-					label={t("saas.beacon.uptime.incidents")}
+					label={t("saas.beacon.nav.incidents")}
 					value={incidents ? formatNumber(incidents.count) : null}
 					note={note}
 				/>
@@ -129,7 +129,7 @@ export const Uptime = () => {
 			</Card>
 			<Card
 				scroll
-				title={t("saas.beacon.uptime.incidents")}
+				title={t("saas.beacon.nav.incidents")}
 			>
 				<DataTable
 					emptyViewText={incidents ? t("saas.beacon.uptime.noIncidents") : undefined}
