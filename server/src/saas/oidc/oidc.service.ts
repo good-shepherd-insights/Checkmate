@@ -29,10 +29,13 @@ export interface IOidcService {
 	logoutUrl(): Promise<string | null>;
 }
 
-const hasRole = (claim: unknown, role: string): boolean => {
+// An object claim maps each role to the orgs it was granted in, e.g. Zitadel's { admin: { "<orgId>": "<domain>" } }; it counts only in the customer's org
+const hasRole = (claim: unknown, role: string, customer: string): boolean => {
 	if (typeof claim === "string") return claim === role;
 	if (Array.isArray(claim)) return claim.includes(role);
-	return typeof claim === "object" && claim !== null && role in claim; // e.g. { admin: { ... } }
+	if (typeof claim !== "object" || claim === null) return false;
+	const orgs: unknown = (claim as Record<string, unknown>)[role];
+	return typeof orgs === "object" && orgs !== null && customer in orgs;
 };
 
 export class OidcService implements IOidcService {
@@ -131,7 +134,7 @@ export class OidcService implements IOidcService {
 			const person = await this.personOf(claims, accessToken);
 			const customer = claims[tenantClaim];
 			if (typeof customer !== "string" || customer === "") throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
-			const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole) ? ["admin"] : ["user"];
+			const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole, customer) ? ["admin"] : ["user"];
 			user = await runAsSystem(() => this.provision(customer, claims.sub, person, role));
 		}
 		this.logger.info({ userId: user.id, teamId: user.teamId }, "Signed in with the provider");
