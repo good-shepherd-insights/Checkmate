@@ -96,3 +96,4 @@ A customer not seen yet is created, so billing can switch features on before the
 - Checkmate Connect backups do not include the `saas_*` collections. Back hosted mode up at the database.
 - A crash mid sign-up can leave a Zitadel org without a Beacon account; remove it in the console.
 - Slack, Teams, Matrix, Pushover, Signalgrid, Mattermost, ntfy, Rocket.Chat and PagerDuty messages still name Checkmate: each provider builds its own text, with no shared hook short of editing 8 upstream files.
+- The branded HTML shell (`brandShell.ts`) is read once per API process: after each client build, restart the API, or pages load a script that no longer exists and stay blank.

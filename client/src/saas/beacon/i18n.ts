@@ -463,7 +463,8 @@ export const brandAsBeacon = () => {
 			if (typeof text === "string") set(key, text.replaceAll("Checkmate", brand));
 		}
 	}
-	document.title = brand;
+	// only upstream's own name: the server's shell may already name a status page's company (server/src/saas/brandShell.ts)
+	if (document.title === "Checkmate") document.title = brand;
 	document
 		.querySelector<HTMLLinkElement>("link[rel~='icon']")
 		?.setAttribute("href", mark);
