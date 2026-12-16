@@ -35,7 +35,7 @@ const inviteLimiter = rateLimit({
 // Zitadel takes names of 1 to 200 characters
 const personName = z.string().trim().min(1).max(200);
 const person = z.object({ email: z.email(), firstName: personName, lastName: personName });
-const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
+export const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
 const newMember = person.extend({ admin: z.boolean() });
 const switchBody = z.object({ teamId: z.string().min(1).max(64) });
 

@@ -108,12 +108,17 @@ export const useAddWebsite = () => {
 	const { t } = useTranslation();
 	const { toastInfo } = useToast();
 	const { post, loading } = usePost<object, { url: string }>();
-	const add = async () => {
+	// a typed domain only fills connect's box; the customer still confirms it there
+	const start = async (body: { domain?: string }) => {
 		if (!isAdmin) return toastInfo(t("saas.beacon.add.askAdmin"));
-		const res = await post("/saas/sites", {});
+		const res = await post("/saas/sites", body);
 		if (res?.data?.url) window.location.assign(res.data.url);
 	};
-	return { add, loading };
+	return {
+		add: () => start({}),
+		addDomain: (domain: string) => start({ domain }),
+		loading,
+	};
 };
 export const siteApi = (hostname: string, rest = "") =>
 	`/saas/sites/${encodeURIComponent(hostname)}${rest}`;

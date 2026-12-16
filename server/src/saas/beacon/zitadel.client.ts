@@ -27,16 +27,18 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 	};
 	const projectId = () => config?.projectId ?? "";
 
-	// A person in an organization, emailed by Zitadel to set up their sign-in; admin gets the Checkmate admin role
-	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string) => {
+	// A person in an organization; admin gets the Checkmate admin role. Without a password (they signed up with their own),
+	// Zitadel emails them to set up their sign-in
+	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string, password?: string) => {
 		const { userId } = await call<{ userId: string }>("/v2/users/human", {
 			organization: { orgId },
 			profile: { givenName: person.firstName, familyName: person.lastName },
 			email: { email: person.email, isVerified: false },
+			...(password && { password: { password, changeRequired: false } }),
 		});
 		try {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
-			await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
+			if (!password) await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
 		} catch (error) {
 			await call(`/v2/users/${userId}`, undefined, undefined, "DELETE").catch(() => undefined); // a retry must not hit the duplicate email
 			throw error;
@@ -68,16 +70,16 @@ export const createZitadelClient = (config: SaasConfig["zitadel"]) => {
 
 		/**
 		 * A new customer's organization made ready: the Beacon sign-in wording (an organization's wording does not inherit
-		 * the instance's), the Checkmate project granted to it, and its first admin, who gets an email to sign in.
+		 * the instance's), the Checkmate project granted to it, and its first admin.
 		 */
-		setUp: async (organizationId: string, admin: Person) => {
+		setUp: async (organizationId: string, admin: Person, password?: string) => {
 			const wording = await call<{ translations: unknown }>("/v2/settings/hosted_login_translation?instance=true&locale=en");
 			await call("/v2/settings/hosted_login_translation", { organizationId, locale: "en", translations: wording.translations }, undefined, "PUT");
 			const { grantId } = await call<{ grantId: string }>(`/management/v1/projects/${projectId()}/grants`, {
 				grantedOrgId: organizationId,
 				roleKeys: [ADMIN_ROLE],
 			});
-			await invite(organizationId, admin, true, grantId);
+			return invite(organizationId, admin, true, grantId, password);
 		},
 
 		members: async (orgId: string): Promise<Member[]> => {

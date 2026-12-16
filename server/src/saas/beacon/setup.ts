@@ -88,11 +88,11 @@ export const createSetup = (
 	const running = new Set<string>();
 
 	return {
-		// Starts adding a website: the browser goes to the returned connect page
-		start: async (teamId: string, userId: string, ownerEmail?: string) => {
+		// Starts adding a website: the browser goes to the returned connect page. A domain only fills connect's box.
+		start: async (teamId: string, userId: string, ownerEmail?: string, domain?: string) => {
 			const session = await connect<{ id: string; url: string }>("/v1/sessions", {
 				method: "POST",
-				body: JSON.stringify({ returnUrl: returnUrl(), reference: teamId, ownerEmail }),
+				body: JSON.stringify({ returnUrl: returnUrl(), reference: teamId, ownerEmail, domain }),
 			});
 			await runAsSystem(() => ConnectSessionModel.create({ _id: session.id, teamId, userId }));
 			return { url: session.url };

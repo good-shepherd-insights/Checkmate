@@ -9,6 +9,7 @@ import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 
 const hostParam = z.object({ hostname: z.string().min(1).max(253) });
+const startBody = z.object({ domain: z.string().trim().min(1).max(253).optional() });
 const daysQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
 const recacheBody = z.object({ paths: z.array(z.string().startsWith("/").max(2048)).min(1).max(500).optional() });
 const settingsBody = z
@@ -53,7 +54,8 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 
 	// Add a website: returns connect's page for the browser
 	router.post("/", requireAdmin, async (req, res) => {
-		send(res, await setup.start(String(req.user?.teamId), String(req.user?.id), req.user?.email));
+		const { domain } = startBody.parse(req.body ?? {});
+		send(res, await setup.start(String(req.user?.teamId), String(req.user?.id), req.user?.email, domain));
 	});
 
 	router.get("/:hostname", async (req, res) => send(res, await beacon.get(await owned(req))));

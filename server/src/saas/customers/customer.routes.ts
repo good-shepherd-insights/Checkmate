@@ -17,7 +17,7 @@ const sameToken = (given: string, expected: string) => {
 	return crypto.timingSafeEqual(a, b);
 };
 
-const requireOperatorToken =
+export const requireOperatorToken =
 	(token: string): RequestHandler =>
 	(req, _res, next) => {
 		const header = req.headers.authorization ?? "";

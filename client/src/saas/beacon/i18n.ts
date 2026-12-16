@@ -383,7 +383,9 @@ i18n.addResourceBundle(
 					google: "Connect Google",
 					googleNote:
 						"Optional: see your Google searches and which pages Google has indexed.",
-					button: "Add your website",
+					domainLabel: "Your domain",
+					domainPlaceholder: "yourbusiness.com",
+					connect: "Connect",
 				},
 				websites: {
 					title: "My websites",
