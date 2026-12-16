@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Application } from "express";
 import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
@@ -16,6 +17,13 @@ import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
 const webhookBody = z.object({ session: z.object({ id: z.string().min(1).max(64) }) });
+// connect's header is "t=<unix seconds>,v1=<hex HMAC-SHA256 of `${t}.${body}`>"; one older than 5 minutes is a replay
+const signedByConnect = (secret: string, header: string | undefined, body: string | undefined) => {
+	const { t, v1 } = Object.fromEntries((header ?? "").split(",").map((part) => part.split("=")));
+	if (body === undefined || !v1 || !(Math.abs(Date.now() / 1000 - Number(t)) <= 300)) return false;
+	const expected = createHmac("sha256", secret).update(`${t}.${body}`).digest("hex");
+	return v1.length === expected.length && timingSafeEqual(Buffer.from(v1), Buffer.from(expected));
+};
 const linkSiteBody = z.object({
 	externalId: z.string().min(1).max(200),
 	hostname: z.string().min(1).max(253),
@@ -43,8 +51,10 @@ export const mountBeacon = (
 	const setup = createSetup(config, beacon, services, () => `${services.settingsService.getSettings().clientHost}/beacon`);
 	const agency = createAgency(customers, zitadel, beacon, services);
 
-	// connect's events: no sign-in, because only the session id is used and the rest is read back from connect
+	// connect's events: no sign-in but connect's signature; only the session id is used, the rest is read back from connect
 	app.post("/api/v1/saas/connect/webhook", async (req, res) => {
+		if (!config.connect || !signedByConnect(config.connect.webhookSecret, req.get("connect-signature"), (req as { rawBody?: string }).rawBody))
+			throw new AppError(saasErrors.badSignature, { service: "beaconConnect" });
 		const { session } = webhookBody.parse(req.body);
 		const done = await setup.onEvent(session.id);
 		res.status(done ? 200 : 409).json({ success: done, msg: done ? "OK" : "Already in progress" });

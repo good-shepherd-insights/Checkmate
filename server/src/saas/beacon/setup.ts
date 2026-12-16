@@ -7,6 +7,8 @@ import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
 import type { Monitor } from "@/domain/monitors/monitor.type.js";
+import { MonitorModel } from "@/domain/monitors/monitor.model.js";
+import { NotificationModel } from "@/domain/notifications/notification.model.js";
 
 const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
@@ -47,26 +49,36 @@ export const createSetup = (
 		return `https://${record.type === "AAAA" ? `[${record.content}]` : record.content}`;
 	};
 
-	// The monitor first, then its alert; if the alert step fails the monitor is removed, so no monitor runs without one
+	// The monitor first, then its alert; if the alert step fails the monitor is removed, so no monitor runs without one.
+	// A run that stopped before the site kept the ids left them behind: those are reused, never made twice.
 	const turnOnMonitor = async (teamId: string, userId: string, hostname: string): Promise<string> => {
-		const monitor = await services.monitorService.createMonitor(teamId, userId, {
-			name: hostname,
-			url: `https://${hostname}`,
-			type: "http",
-			interval: MONITOR_INTERVAL_MS,
-		} as unknown as Monitor);
+		const made = await MonitorModel.findOne({ teamId, type: "http", name: hostname, url: `https://${hostname}` }, { _id: 1 }).lean();
+		const monitorId = made
+			? String(made._id)
+			: (
+					await services.monitorService.createMonitor(teamId, userId, {
+						name: hostname,
+						url: `https://${hostname}`,
+						type: "http",
+						interval: MONITOR_INTERVAL_MS,
+					} as unknown as Monitor)
+				).id;
 		let alertId: string | undefined;
 		try {
-			const user = await runAsSystem(() => services.usersRepository.findById(userId));
-			const alert = await services.notificationsRepository.create({
-				teamId,
-				userId,
-				type: "email",
-				notificationName: alertName(hostname),
-				address: user.email,
-			});
-			alertId = alert.id;
-			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitor.id], notificationIds: [alert.id], action: "add" });
+			const left = await NotificationModel.findOne({ teamId, notificationName: alertName(hostname) }, { _id: 1 }).lean();
+			alertId = left ? String(left._id) : undefined;
+			if (!alertId) {
+				const user = await runAsSystem(() => services.usersRepository.findById(userId));
+				const alert = await services.notificationsRepository.create({
+					teamId,
+					userId,
+					type: "email",
+					notificationName: alertName(hostname),
+					address: user.email,
+				});
+				alertId = alert.id;
+			}
+			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitorId], notificationIds: [alertId], action: "add" });
 		} catch (error) {
 			// a failed cleanup is logged, so the alert step's error is the one connect and the logs see
 			if (alertId)
@@ -74,15 +86,20 @@ export const createSetup = (
 					.deleteById(alertId, teamId)
 					.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made alert failed"));
 			await services.monitorService
-				.deleteMonitor({ teamId, monitorId: monitor.id })
+				.deleteMonitor({ teamId, monitorId })
 				.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made monitor failed"));
 			throw error;
 		}
-		return monitor.id;
+		return monitorId;
 	};
 
 	// Google's PageSpeed scores for the home page, tested as a phone the way Google ranks it; no alerts
 	const turnOnPageSpeed = async (teamId: string, userId: string, hostname: string): Promise<string> => {
+		const made = await MonitorModel.findOne(
+			{ teamId, type: "pagespeed", name: `${hostname} PageSpeed`, url: `https://${hostname}` },
+			{ _id: 1 }
+		).lean();
+		if (made) return String(made._id); // left by a run that stopped before the site kept its id
 		const monitor = await services.monitorService.createMonitor(teamId, userId, {
 			name: `${hostname} PageSpeed`,
 			url: `https://${hostname}`,
@@ -109,6 +126,7 @@ export const createSetup = (
 		await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
 	};
 
+	// shortcut: per-process lock, one API process; claim the ConnectSession in Mongo (findOneAndUpdate) before running more
 	const running = new Set<string>();
 
 	return {
@@ -145,21 +163,23 @@ export const createSetup = (
 				await runAsTeam(
 					teamId,
 					async () => {
-						// unique hostname: one owner per website, so another team's domain fails here and connect retries
+						// unique hostname: one owner per website; another team's domain can't change on a retry, so connect is told it's done
 						const site = await SiteModel.findOneAndUpdate(
 							{ hostname },
 							{ $setOnInsert: { teamId, userId, hostname, state: "connecting" } },
 							{ upsert: true, new: true }
 						).catch((error: unknown) => {
 							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed: saving its row (another team may own the hostname)");
+							if ((error as { code?: number }).code === 11000) return null;
 							throw error;
 						});
+						if (!site) return;
 						try {
 							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
 							await provision(site, teamId, userId);
 						} catch (error) {
 							const failure = error instanceof Error ? error.message : String(error);
-							await SiteModel.updateOne({ _id: site._id }, { $set: { state: "failed", failure } });
+							await SiteModel.updateOne({ _id: site._id, state: { $ne: "live" } }, { $set: { state: "failed", failure } });
 							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
 							throw error; // non-2xx: connect sends domain.live again later
 						}

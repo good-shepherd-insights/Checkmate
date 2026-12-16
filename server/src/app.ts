@@ -63,6 +63,8 @@ export const createApp = ({
 	app.use(express.static(frontendPath));
 
 	app.use("/api/v1/monitors/import/json", express.json({ limit: "10mb" }));
+	// hosted mode: connect's signature covers the exact bytes it sent
+	app.use("/api/v1/saas/connect/webhook", express.json({ verify: (req, _res, raw) => Object.assign(req, { rawBody: raw.toString("utf8") }) }));
 	app.use(express.json());
 	app.use(cookieParser());
 

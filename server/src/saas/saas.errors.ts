@@ -5,6 +5,7 @@ export const saasErrors = {
 	typeNotEnabled: { status: 403, description: "This monitor type is not switched on for this team" },
 	operatorOnly: { status: 403, description: "Only the operator can do this" },
 	operatorTokenInvalid: { status: 401, description: "Invalid operator token" },
+	badSignature: { status: 401, description: "Invalid signature" },
 	siteNotFound: { status: 404, description: "Website not found" },
 	siteTaken: { status: 409, description: "This website belongs to another customer" },
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist

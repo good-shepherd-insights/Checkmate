@@ -28,8 +28,10 @@ const saasEnvSchema = z
 		// The Beacon dashboard: Beacon's API, connect (domain setup) and Zitadel's API for agencies. Each part is off without its settings.
 		BEACON_API_URL: z.url("BEACON_API_URL must be a valid URL").optional(),
 		BEACON_API_TOKEN: z.string().optional(),
-		CONNECT_API_URL: z.url("CONNECT_API_URL must be a valid URL").default("https://connect.marylandinsights.com"),
+		// not CONNECT_API_URL: upstream uses that name for Checkmate Connect backups
+		BEACON_CONNECT_URL: z.url("BEACON_CONNECT_URL must be a valid URL").default("https://connect.marylandinsights.com"),
 		CONNECT_API_KEY: z.string().optional(),
+		CONNECT_WEBHOOK_SECRET: z.string().optional(), // shown once when the product is registered on connect; connect is off without it
 		CLOUDFLARE_DNS_TOKEN: z.string().optional(), // reads a connected zone's records, to find the site's origin
 		ZITADEL_API_URL: z.url("ZITADEL_API_URL must be a valid URL").optional(),
 		ZITADEL_API_TOKEN: z.string().optional(),
@@ -52,7 +54,10 @@ export const parseSaasConfig = (env: Record<string, string | undefined>) => {
 		teamApiLimitPerMinute: parsed.TEAM_API_LIMIT_PER_MINUTE,
 		teamInvitesPerHour: parsed.TEAM_INVITES_PER_HOUR,
 		beacon: parsed.BEACON_API_URL && parsed.BEACON_API_TOKEN ? { url: parsed.BEACON_API_URL, token: parsed.BEACON_API_TOKEN } : null,
-		connect: parsed.CONNECT_API_KEY ? { url: parsed.CONNECT_API_URL, apiKey: parsed.CONNECT_API_KEY } : null,
+		connect:
+			parsed.CONNECT_API_KEY && parsed.CONNECT_WEBHOOK_SECRET
+				? { url: parsed.BEACON_CONNECT_URL, apiKey: parsed.CONNECT_API_KEY, webhookSecret: parsed.CONNECT_WEBHOOK_SECRET }
+				: null,
 		cloudflareDnsToken: parsed.CLOUDFLARE_DNS_TOKEN ?? null,
 		zitadel:
 			parsed.ZITADEL_API_URL && parsed.ZITADEL_API_TOKEN && parsed.ZITADEL_PROJECT_ID

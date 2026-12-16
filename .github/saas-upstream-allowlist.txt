@@ -1,6 +1,7 @@
 # Upstream Checkmate files the hosted (SaaS) mode may change. Everything else it needs goes in server/src/saas and client/src/saas.
 # Adding a line here is a decision: agree it first (see server/src/saas/README.md, "Upstream hooks").
 server/src/index.ts
+server/src/app.ts
 server/src/config/routes.ts
 server/src/config/services.worker.ts
 server/package.json
