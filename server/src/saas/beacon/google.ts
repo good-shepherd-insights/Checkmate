@@ -247,8 +247,8 @@ export const createGoogle = (config: SaasConfig["google"], services: Pick<ApiSer
 		}
 		const sent = Buffer.from(typeof cookie === "string" ? cookie : "");
 		const expected = Buffer.from(parsed.nonce);
-		if (sent.length !== expected.length || !timingSafeEqual(sent, expected)) return back(parsed.hostname, "failed");
 		if (parsed.exp < Date.now() || error || !code) return back(parsed.hostname, error === "access_denied" ? "cancelled" : "failed");
+		if (sent.length !== expected.length || !timingSafeEqual(sent, expected)) return back(parsed.hostname, "failed");
 		// openid-client checks the id token's signature and audience; the state was checked by decrypting it and matching its nonce above
 		const currentUrl = new URL(required().redirectUri);
 		currentUrl.search = req.originalUrl.split("?")[1] ?? "";
