@@ -188,7 +188,8 @@ export const createSetup = (
 					},
 					userId
 				);
-				if (linked) await runAsSystem(() => ConnectSessionModel.deleteOne({ _id: sessionId }));
+				// done: this session, and any older one where this team was told another owned the hostname
+				if (linked) await runAsSystem(() => ConnectSessionModel.deleteMany({ $or: [{ _id: sessionId }, { teamId, taken: hostname }] }));
 				// another team owns the hostname: the session keeps it, so this team is told (GET /me) until it expires
 				else await runAsSystem(() => ConnectSessionModel.updateOne({ _id: sessionId }, { $set: { taken: hostname } }));
 				return true;
