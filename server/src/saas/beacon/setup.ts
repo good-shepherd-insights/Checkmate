@@ -6,22 +6,27 @@ import type { SiteDocument } from "@/saas/beacon/site.model.js";
 import type { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
 import type { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
+import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
 import { AppError } from "@/utils/AppError.js";
 import type { Monitor } from "@/domain/monitors/monitor.type.js";
+import { monitorErrors } from "@/domain/monitors/monitor.errors.js";
 
 const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
 const PAGESPEED_INTERVAL_MS = 6 * 60 * 60 * 1000; // one of Checkmate's presets; each check is a slow Google call
 
-export const alertName = (hostname: string) => `Down alert for ${hostname}`;
+const alertName = (hostname: string) => `Down alert for ${hostname}`;
 
 type ConnectSession = { id: string; domain?: string; status: string; zone?: { host: string; id: string } };
 type DnsRecord = { type: string; content: string };
+// the Checkmate user whose email gets the down alert: given, any missing monitor is turned on
+type LinkSite = { externalId: string; hostname: string; monitorId?: string; pagespeedMonitorId?: string; userId?: string };
 
 /**
- * Adding a website: connect proves the domain is the customer's and moves it into our Cloudflare account, then this
+ * A website on the dashboard: adding it, the operator's link of one already on Beacon, and its removal.
+ * Adding: connect proves the domain is the customer's and moves it into our Cloudflare account, then this
  * adds it to Beacon and turns on its uptime monitor and down alert. Every step can run again safely: connect retries
  * domain.live until it gets a 2xx, and a step already done is skipped.
  */
@@ -31,6 +36,7 @@ export const createSetup = (
 	sites: SitesRepository,
 	sessions: ConnectSessionsRepository,
 	monitors: SiteMonitorsRepository,
+	customers: CustomersRepository,
 	services: Pick<ApiServices, "monitorService" | "notificationsRepository" | "usersRepository" | "logger">,
 	returnUrl: () => string
 ) => {
@@ -142,7 +148,42 @@ export const createSetup = (
 		);
 
 	return {
-		provision,
+		// Link a website already on Beacon to a customer (one added before the dashboard existed); every check runs before any write
+		link: async ({ externalId, hostname, monitorId, pagespeedMonitorId, userId }: LinkSite) => {
+			await beacon.get(hostname); // must exist on Beacon
+			const known = await runAsSystem(() => customers.find(externalId));
+			const linked = await runAsSystem(() => sites.ownerOf(hostname));
+			if (linked && String(linked.teamId) !== known?.teamId)
+				throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });
+			if (userId && !(known && (await runAsSystem(() => services.usersRepository.findIdInTeam(userId, known.teamId)))))
+				throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
+			for (const id of [monitorId, pagespeedMonitorId])
+				// the guard scopes exists() to the customer's team
+				if (id && !(known && (await runAsTeam(known.teamId, () => monitors.exists(id)))))
+					throw new AppError(monitorErrors.notFound, { message: `No monitor ${id} in the customer's team`, service: "beaconOperator" });
+			const customer = known ?? (await runAsSystem(() => customers.findOrCreate(externalId)));
+			const site = await runAsSystem(() => sites.link(hostname, customer.teamId, { userId, monitorId, pagespeedMonitorId }));
+			if (site && userId) await runAsTeam(customer.teamId, () => provision(site, customer.teamId, userId), userId);
+			return { id: String(site?._id), teamId: customer.teamId };
+		},
+
+		// Remove a website the team owns from the dashboard: its monitors go, the link goes. Beacon keeps serving it.
+		remove: async (teamId: string, hostname: string) => {
+			const site = await sites.find(hostname);
+			for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
+				if (!monitorId) continue;
+				// setup may adopt the team's own older monitor for this site: only monitors made with or after the site go, older ones are just unlinked
+				if (!(await monitors.madeSince(monitorId, site?._id.getTimestamp()))) continue;
+				await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
+					if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
+				});
+			}
+			// deleteMonitor leaves notifications: the site's down alert goes by its name (found on a retry too), and like the monitors
+			// only if made with or after the site, so a team's own notification of that name is kept (no site row: no date, so none goes)
+			if (site) await monitors.removeAlertMadeSince(teamId, alertName(hostname), site._id.getTimestamp());
+			await sites.remove(hostname);
+		},
+
 		// Starts adding a website: the browser goes to the returned connect page
 		start: async (teamId: string, userId: string, ownerEmail?: string, domain?: string) => {
 			const session = await connect<{ id: string; url: string }>("/v1/sessions", {

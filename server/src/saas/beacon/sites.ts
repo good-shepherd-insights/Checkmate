@@ -1,13 +1,10 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient, CrawlerReports } from "@/saas/beacon/beacon.client.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
-import type { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
-import { alertName, type Setup } from "@/saas/beacon/setup.js";
+import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
-import { AppError } from "@/utils/AppError.js";
 
 // The domain the person typed in Beacon; connect cleans and checks it, then opens with it in its box
 const addBody = z.object({ domain: z.string().trim().min(1).max(2048).optional() });
@@ -34,15 +31,7 @@ const settingsBody = z
  * (saas_sites runs under the tenant guard), so every Beacon read and write below is on one of the caller's own sites.
  * Another team's site answers the same 404 as a site that doesn't exist.
  */
-export const createSitesRouter = (
-	beacon: BeaconClient,
-	crawlers: CrawlerReports,
-	setup: Setup,
-	agency: Agency,
-	sites: SitesRepository,
-	monitors: SiteMonitorsRepository,
-	services: ApiServices
-) => {
+export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports, setup: Setup, agency: Agency, sites: SitesRepository) => {
 	const router = Router();
 
 	const owned = (req: Request) => sites.ownedHostname(hostParam.parse(req.params).hostname);
@@ -86,23 +75,10 @@ export const createSitesRouter = (
 		send(res, await beacon.update(hostname, settingsBody.parse(req.body)), "Settings saved");
 	});
 
-	// Remove a website from Beacon's dashboard (agency only): its monitors go, the link goes. Beacon keeps serving it.
+	// Remove a website from Beacon's dashboard (agency only); Beacon keeps serving it
 	router.delete("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
 		const hostname = await owned(req);
-		const teamId = String(req.user?.teamId);
-		const site = await sites.find(hostname);
-		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
-			if (!monitorId) continue;
-			// setup may adopt the team's own older monitor for this site: only monitors made with or after the site go, older ones are just unlinked
-			if (!(await monitors.madeSince(monitorId, site?._id.getTimestamp()))) continue;
-			await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
-				if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
-			});
-		}
-		// deleteMonitor leaves notifications: the site's down alert goes by its name (found on a retry too), and like the monitors
-		// only if made with or after the site, so a team's own notification of that name is kept (no site row: no date, so none goes)
-		if (site) await monitors.removeAlertMadeSince(teamId, alertName(hostname), site._id.getTimestamp());
-		await sites.remove(hostname);
+		await setup.remove(String(req.user?.teamId), hostname);
 		send(res, { hostname }, "Website removed");
 	});
 

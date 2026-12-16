@@ -1,7 +1,7 @@
 import { Schema, model, type Types } from "mongoose";
 
 // One team's Google connection: the refresh token, encrypted, and the account it belongs to
-export interface GoogleDocument {
+interface GoogleDocument {
 	teamId: Types.ObjectId;
 	email: string;
 	refreshToken: string;
