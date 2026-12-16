@@ -47,7 +47,7 @@ const saasEnvSchema = z
 		path: ["OIDC_ISSUER"],
 	});
 
-export const parseSaasConfig = (env: Record<string, string | undefined>) => {
+const parseSaasConfig = (env: Record<string, string | undefined>) => {
 	const parsed = saasEnvSchema.parse(env);
 	return {
 		enabled: parsed.SAAS_ENABLED,

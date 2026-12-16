@@ -2,8 +2,8 @@ import { Schema, model, type Types } from "mongoose";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
-export const SiteStates = ["connecting", "live", "failed"] as const;
-export type SiteState = (typeof SiteStates)[number];
+const SiteStates = ["connecting", "live", "failed"] as const;
+type SiteState = (typeof SiteStates)[number];
 
 /**
  * Which customer (team) owns which website: the one fact Beacon itself does not keep. A row is made only once connect
