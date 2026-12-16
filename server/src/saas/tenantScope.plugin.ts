@@ -42,6 +42,22 @@ const stampOrCheck = (
 
 const guarded = new WeakMap<Schema, string>();
 
+// The signed-in user reads and edits their own record from any team they work in (an agency's user in a client's
+// team), as referenceGuard lets them name themselves; deleting it stays scoped
+const OWN_USER_OPS = new Set(["find", "findOne", "findOneAndUpdate", "updateOne"]);
+const isOwnUser = (query: Query<unknown, unknown>) => {
+	const ctx = currentTenant();
+	const filter = query.getFilter();
+	return (
+		query.model.modelName === "User" &&
+		OWN_USER_OPS.has(String((query as { op?: string }).op)) &&
+		ctx !== undefined &&
+		"actorId" in ctx &&
+		Object.keys(filter).length === 1 &&
+		String(filter._id) === ctx.actorId
+	);
+};
+
 // Refuse to start when a model that holds a team compiled before the plugin was registered
 export const assertSaasPluginsApplied = () => {
 	const missing = mongoose.modelNames().filter((name) => {
@@ -73,7 +89,7 @@ export const tenantScope = (schema: Schema) => {
 	schema.pre(QUERY_OPS, function (this: Query<unknown, unknown>) {
 		const team = scopeTeam(`${this.model.modelName}.${(this as { op?: string }).op}`);
 		// $and, not where(): a filter naming another team must match nothing, never be rewritten to ours
-		if (team) this.and([{ [path]: team }]);
+		if (team && !isOwnUser(this)) this.and([{ [path]: team }]);
 	});
 
 	schema.pre("estimatedDocumentCount", function () {
