@@ -17,5 +17,4 @@ const IdentitySchema = new Schema<IdentityDocument>(
 
 const IdentityModel = model<IdentityDocument>("SaasIdentity", IdentitySchema);
 
-export type { IdentityDocument };
 export { IdentityModel };

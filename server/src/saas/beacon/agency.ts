@@ -62,9 +62,9 @@ export const createAgency = (
 	services: Pick<ApiServices, "monitorService" | "settingsService" | "logger">
 ) => {
 	const home = (req: Request): Promise<Customer | null> => runAsSystem(() => customers.findByTeam(homeTeamOf(req)));
-	const isAgency = async (req: Request) => (await home(req))?.enabledFeatures.includes("agency") ?? false;
+	const agencyOf = (customer: Customer | null) => customer?.enabledFeatures.includes("agency") ?? false;
 	const requireAgency: RequestHandler = async (req, _res, next) =>
-		next((await isAgency(req)) ? undefined : new AppError(saasErrors.agencyOnly, { service: SERVICE_NAME }));
+		next(agencyOf(await home(req)) ? undefined : new AppError(saasErrors.agencyOnly, { service: SERVICE_NAME }));
 
 	// One client row: its websites, each with its monitor's state and 30 days of uptime and crawler visits, read live
 	const clientRow = async (client: Customer) => {
@@ -132,7 +132,7 @@ export const createAgency = (
 		send(res, {
 			homeTeamId: homeTeamOf(req),
 			name: own ? await zitadel.orgName(own.externalId) : null,
-			agency: own?.enabledFeatures.includes("agency") ?? false,
+			agency: agencyOf(own),
 			client: viewing ? { teamId: viewing.teamId, name: await zitadel.orgName(viewing.externalId) } : null,
 		});
 	});
@@ -161,7 +161,7 @@ export const createAgency = (
 		if (teamId !== homeTeamId) {
 			const own = await home(req);
 			const target = await runAsSystem(() => customers.findByTeam(teamId));
-			const allowed = own?.enabledFeatures.includes("agency") && target?.agencyExternalId === own.externalId;
+			const allowed = agencyOf(own) && target?.agencyExternalId === own?.externalId;
 			if (!allowed) throw new AppError(saasErrors.clientNotFound, { service: SERVICE_NAME });
 		}
 		const { iat: _iat, homeTeamId: _home, ...user } = req.user as SessionUser & { iat?: number; exp?: number };
@@ -184,7 +184,7 @@ export const createAgency = (
 		send(res, { userId: await zitadel.inviteMember(await teamOrg(req), member, admin) }, "Invitation sent");
 	});
 
-	return { router, isAgency, requireAgency };
+	return { router, requireAgency };
 };
 
 export type Agency = ReturnType<typeof createAgency>;

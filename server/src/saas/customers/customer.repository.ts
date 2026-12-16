@@ -51,20 +51,19 @@ export class CustomersRepository {
 	findClients = async (agencyExternalId: string): Promise<Customer[]> =>
 		(await CustomerModel.find({ agencyExternalId }).lean<CustomerDocument[]>()).map(toCustomer);
 
-	setAgency = async (externalId: string, agencyExternalId: string): Promise<Customer> => {
+	// Billing or an agency may set these before the customer's first sign-in, so the customer is made if needed
+	private set = async (externalId: string, fields: Partial<Pick<CustomerDocument, "agencyExternalId" | "enabledFeatures">>): Promise<Customer> => {
 		await this.findOrCreate(externalId);
-		const customer = await CustomerModel.findOneAndUpdate({ externalId }, { $set: { agencyExternalId } }, { new: true }).lean<CustomerDocument>();
+		const customer = await CustomerModel.findOneAndUpdate({ externalId }, { $set: fields }, { new: true }).lean<CustomerDocument>();
 		return toCustomer(customer as CustomerDocument);
 	};
+
+	setAgency = (externalId: string, agencyExternalId: string) => this.set(externalId, { agencyExternalId });
 
 	findEnabledFeatures = async (teamId: string): Promise<CustomerFeature[] | null> => {
 		const customer = await CustomerModel.findOne({ teamId }, { enabledFeatures: 1 }).lean<CustomerDocument>();
 		return customer ? customer.enabledFeatures : null;
 	};
 
-	setEnabledFeatures = async (externalId: string, enabledFeatures: CustomerFeature[]): Promise<Customer> => {
-		await this.findOrCreate(externalId); // billing may switch features on before the customer's first sign-in
-		const customer = await CustomerModel.findOneAndUpdate({ externalId }, { $set: { enabledFeatures } }, { new: true }).lean<CustomerDocument>();
-		return toCustomer(customer as CustomerDocument);
-	};
+	setEnabledFeatures = (externalId: string, enabledFeatures: CustomerFeature[]) => this.set(externalId, { enabledFeatures });
 }

@@ -5,7 +5,7 @@ import { AppError } from "@/utils/AppError.js";
 
 const ADMIN_ROLE = "admin";
 
-export type Member = { userId: string; name: string; email: string; admin: boolean };
+type Member = { userId: string; name: string; email: string; admin: boolean };
 // A person as they typed themselves in: Zitadel requires both names, and none is ever made up
 export type Person = { email: string; firstName: string; lastName: string };
 // How a person who signs themselves up gets in: their own password, or the Google account the login checked

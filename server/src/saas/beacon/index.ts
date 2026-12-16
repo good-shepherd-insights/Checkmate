@@ -60,11 +60,14 @@ export const mountBeacon = (
 	// Link a website already on Beacon to a customer (one added before the dashboard existed)
 	operator.post("/sites", async (req, res) => {
 		const { externalId, hostname, monitorId, pagespeedMonitorId, userId } = linkSiteBody.parse(req.body);
-		await beacon.get(hostname); // must exist on Beacon, checked before the customer is made
-		const customer = await runAsSystem(() => customers.findOrCreate(externalId));
+		await beacon.get(hostname); // must exist on Beacon; every check runs before any write
+		const known = await runAsSystem(() => customers.find(externalId));
 		const linked = await runAsSystem(() => SiteModel.findOne({ hostname }, { teamId: 1 }).lean());
-		if (linked && String(linked.teamId) !== customer.teamId)
+		if (linked && String(linked.teamId) !== known?.teamId)
 			throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });
+		if (userId && !(known && (await runAsSystem(() => services.usersRepository.findIdInTeam(userId, known.teamId)))))
+			throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
+		const customer = known ?? (await runAsSystem(() => customers.findOrCreate(externalId)));
 		const site = await runAsSystem(() =>
 			SiteModel.findOneAndUpdate(
 				{ hostname },
@@ -75,11 +78,7 @@ export const mountBeacon = (
 				{ upsert: true, new: true }
 			)
 		);
-		if (site && userId) {
-			if (!(await runAsSystem(() => services.usersRepository.findIdInTeam(userId, customer.teamId))))
-				throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
-			await runAsTeam(customer.teamId, () => setup.provision(site, customer.teamId, userId), userId);
-		}
+		if (site && userId) await runAsTeam(customer.teamId, () => setup.provision(site, customer.teamId, userId), userId);
 		res.json({ success: true, msg: "Website linked", data: { id: String(site?._id), teamId: customer.teamId } });
 	});
 	// The Powered by Beacon badge: customers and agencies can't change it, only the operator, and only on a linked site

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ApiServices } from "@/config/services.api.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { ownedHostname, SiteModel } from "@/saas/beacon/site.model.js";
-import type { Setup } from "@/saas/beacon/setup.js";
+import { alertName, type Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
@@ -34,7 +34,7 @@ const settingsBody = z
  * (saas_sites runs under the tenant guard), so every Beacon read and write below is on one of the caller's own sites.
  * Another team's site answers the same 404 as a site that doesn't exist.
  */
-export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Agency, services: Pick<ApiServices, "monitorService">) => {
+export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Agency, services: ApiServices) => {
 	const router = Router();
 
 	const owned = (req: Request) => ownedHostname(hostParam.parse(req.params).hostname);
@@ -82,12 +82,18 @@ export const createSitesRouter = (beacon: BeaconClient, setup: Setup, agency: Ag
 	// Remove a website from Beacon's dashboard (agency only): its monitors go, the link goes. Beacon keeps serving it.
 	router.delete("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
 		const hostname = await owned(req);
+		const teamId = String(req.user?.teamId);
 		const site = await SiteModel.findOne({ hostname });
-		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId])
-			if (monitorId)
-				await services.monitorService.deleteMonitor({ teamId: String(req.user?.teamId), monitorId: String(monitorId) }).catch((error: unknown) => {
-					if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
-				});
+		for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
+			if (!monitorId) continue;
+			const removed = await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
+				if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
+				return null;
+			});
+			// deleteMonitor leaves notifications: remove the site's down alert, not ones the team added
+			for (const alert of await services.notificationsRepository.findNotificationsByIds(removed?.notifications ?? []))
+				if (alert.notificationName === alertName(hostname)) await services.notificationsRepository.deleteById(alert.id, teamId);
+		}
 		await SiteModel.deleteOne({ hostname });
 		send(res, { hostname }, "Website removed");
 	});

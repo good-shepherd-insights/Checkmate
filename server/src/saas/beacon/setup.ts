@@ -12,6 +12,8 @@ const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
 const PAGESPEED_INTERVAL_MS = 6 * 60 * 60 * 1000; // one of Checkmate's presets; each check is a slow Google call
 
+export const alertName = (hostname: string) => `Down alert for ${hostname}`;
+
 type ConnectSession = { id: string; domain?: string; status: string; zone?: { host: string; id: string } };
 type DnsRecord = { type: string; content: string };
 
@@ -53,18 +55,24 @@ export const createSetup = (
 			type: "http",
 			interval: MONITOR_INTERVAL_MS,
 		} as unknown as Monitor);
+		let alertId: string | undefined;
 		try {
 			const user = await runAsSystem(() => services.usersRepository.findById(userId));
 			const alert = await services.notificationsRepository.create({
 				teamId,
 				userId,
 				type: "email",
-				notificationName: `Down alert for ${hostname}`,
+				notificationName: alertName(hostname),
 				address: user.email,
 			});
+			alertId = alert.id;
 			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitor.id], notificationIds: [alert.id], action: "add" });
 		} catch (error) {
 			// a failed cleanup is logged, so the alert step's error is the one connect and the logs see
+			if (alertId)
+				await services.notificationsRepository
+					.deleteById(alertId, teamId)
+					.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made alert failed"));
 			await services.monitorService
 				.deleteMonitor({ teamId, monitorId: monitor.id })
 				.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made monitor failed"));
@@ -93,7 +101,11 @@ export const createSetup = (
 			// kept now, so a later step failing and a retry never makes a second monitor and alert
 			await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId } });
 		}
-		const pagespeedMonitorId = site.pagespeedMonitorId ? String(site.pagespeedMonitorId) : await turnOnPageSpeed(teamId, userId, site.hostname);
+		let pagespeedMonitorId = site.pagespeedMonitorId ? String(site.pagespeedMonitorId) : null;
+		if (!pagespeedMonitorId) {
+			pagespeedMonitorId = await turnOnPageSpeed(teamId, userId, site.hostname);
+			await SiteModel.updateOne({ _id: site._id }, { $set: { pagespeedMonitorId } });
+		}
 		await SiteModel.updateOne({ _id: site._id }, { $set: { monitorId, pagespeedMonitorId, state: "live" }, $unset: { failure: 1 } });
 	};
 
