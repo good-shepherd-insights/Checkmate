@@ -16,7 +16,7 @@ const pagesBody = z.object({ paths: z.array(z.string().startsWith("/").max(2048)
 export const createGoogle = (
 	config: SaasConfig["google"],
 	sites: SitesRepository,
-	services: Pick<ApiServices, "encryptionService" | "settingsService">
+	services: Pick<ApiServices, "encryptionService" | "settingsService" | "logger">
 ) => {
 	const google = createGoogleService(config, new GoogleRepository(), services);
 	const router = Router();

@@ -2,7 +2,7 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
 import { answeredStatus, callJson } from "@/saas/beacon/http.js";
-import type { SiteDocument } from "@/saas/beacon/site.model.js";
+import { alertName, type SiteDocument } from "@/saas/beacon/site.model.js";
 import type { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
 import type { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
@@ -16,8 +16,6 @@ import { monitorErrors } from "@/domain/monitors/monitor.errors.js";
 const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
 const PAGESPEED_INTERVAL_MS = 6 * 60 * 60 * 1000; // one of Checkmate's presets; each check is a slow Google call
-
-const alertName = (hostname: string) => `Down alert for ${hostname}`;
 
 type ConnectSession = { id: string; domain?: string; status: string; zone?: { host: string; id: string } };
 type DnsRecord = { type: string; content: string };
@@ -93,14 +91,16 @@ export const createSetup = (
 			await services.monitorService.updateNotifications({ teamId, monitorIds: [monitorId], notificationIds: [alertId], action: "add" });
 		} catch (error) {
 			// a failed cleanup is logged, so the alert step's error is the one connect and the logs see
-			if (madeAlert && alertId)
-				await services.notificationsRepository
-					.deleteById(alertId, teamId)
-					.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made alert failed"));
+			// as system: the site row already exists, so siteParts.plugin.ts would refuse the team; both name the team themselves
+			const halfMade = madeAlert ? alertId : undefined;
+			if (halfMade)
+				await runAsSystem(() => services.notificationsRepository.deleteById(halfMade, teamId)).catch((err: unknown) =>
+					services.logger.warn({ err, hostname }, "Removing a half-made alert failed")
+				);
 			if (!made)
-				await services.monitorService
-					.deleteMonitor({ teamId, monitorId })
-					.catch((err: unknown) => services.logger.warn({ err, hostname }, "Removing a half-made monitor failed"));
+				await runAsSystem(() => services.monitorService.deleteMonitor({ teamId, monitorId })).catch((err: unknown) =>
+					services.logger.warn({ err, hostname }, "Removing a half-made monitor failed")
+				);
 			throw error;
 		}
 		return monitorId;
@@ -153,35 +153,47 @@ export const createSetup = (
 			await beacon.get(hostname); // must exist on Beacon
 			const known = await runAsSystem(() => customers.find(externalId));
 			const linked = await runAsSystem(() => sites.ownerOf(hostname));
-			if (linked && String(linked.teamId) !== known?.teamId)
+			const mine = Boolean(linked && String(linked.teamId) === known?.teamId);
+			// another customer's removed website is taken over below: its domain has changed hands
+			if (linked && !mine && linked.state !== "removed")
 				throw new AppError(saasErrors.siteTaken, { message: `${hostname} belongs to another customer`, service: "beaconOperator" });
+			// a different monitor in place of the site's own would leave that one running, and never removed with the site
+			for (const [kept, given] of [
+				[linked?.monitorId, monitorId],
+				[linked?.pagespeedMonitorId, pagespeedMonitorId],
+			])
+				if (mine && kept && given && String(kept) !== given)
+					throw new AppError(saasErrors.siteMonitorSet, { message: `${hostname} already has monitor ${String(kept)}`, service: "beaconOperator" });
 			if (userId && !(known && (await runAsSystem(() => services.usersRepository.findIdInTeam(userId, known.teamId)))))
 				throw new AppError(saasErrors.customerNotFound, { message: "That user is not in the customer's team", service: "beaconOperator" });
 			for (const id of [monitorId, pagespeedMonitorId])
 				// the guard scopes exists() to the customer's team
 				if (id && !(known && (await runAsTeam(known.teamId, () => monitors.exists(id)))))
 					throw new AppError(monitorErrors.notFound, { message: `No monitor ${id} in the customer's team`, service: "beaconOperator" });
+			if (linked && !mine) await runAsSystem(() => sites.remove(hostname));
 			const customer = known ?? (await runAsSystem(() => customers.findOrCreate(externalId)));
 			const site = await runAsSystem(() => sites.link(hostname, customer.teamId, { userId, monitorId, pagespeedMonitorId }));
 			if (site && userId) await runAsTeam(customer.teamId, () => provision(site, customer.teamId, userId), userId);
 			return { id: String(site?._id), teamId: customer.teamId };
 		},
 
-		// Remove a website the team owns from the dashboard: its monitors go, the link goes. Beacon keeps serving it.
+		// Remove a website the team owns from the dashboard: its monitors go, its row stays as removed (the hostname stays the team's).
+		// Beacon keeps serving it. The deletes run as system, past siteParts.plugin.ts; each names the team itself.
 		remove: async (teamId: string, hostname: string) => {
 			const site = await sites.find(hostname);
 			for (const monitorId of [site?.monitorId, site?.pagespeedMonitorId]) {
 				if (!monitorId) continue;
 				// setup may adopt the team's own older monitor for this site: only monitors made with or after the site go, older ones are just unlinked
 				if (!(await monitors.madeSince(monitorId, site?._id.getTimestamp()))) continue;
-				await services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) }).catch((error: unknown) => {
+				await runAsSystem(() => services.monitorService.deleteMonitor({ teamId, monitorId: String(monitorId) })).catch((error: unknown) => {
 					if (!(error instanceof AppError && error.status === 404)) throw error; // already deleted in Checkmate
 				});
 			}
 			// deleteMonitor leaves notifications: the site's down alert goes by its name (found on a retry too), and like the monitors
 			// only if made with or after the site, so a team's own notification of that name is kept (no site row: no date, so none goes)
-			if (site) await monitors.removeAlertMadeSince(teamId, alertName(hostname), site._id.getTimestamp());
-			await sites.remove(hostname);
+			if (!site) return;
+			await runAsSystem(() => monitors.removeAlertMadeSince(teamId, alertName(hostname), site._id.getTimestamp()));
+			await sites.markRemoved(site);
 		},
 
 		// Starts adding a website: the browser goes to the returned connect page

@@ -93,7 +93,7 @@ export const mountBeacon = (
 	operator.patch("/sites/:hostname/badge", async (req, res) => {
 		const { hostname } = hostParam.parse(req.params);
 		const badge = badgeBody.parse(req.body);
-		if (!(await runAsSystem(() => sites.exists(hostname)))) throw new AppError(saasErrors.siteNotFound, { service: "beaconOperator" });
+		await runAsSystem(() => sites.ownedHostname(hostname)); // a live site of any team, else 404: never one that is unlinked or removed
 		res.json({ success: true, msg: "Badge saved", data: await beacon.update(hostname, badge) });
 	});
 	operator.put("/customers/:externalId/agency", async (req, res) => {

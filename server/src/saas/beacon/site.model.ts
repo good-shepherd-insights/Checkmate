@@ -1,7 +1,12 @@
 import { Schema, model, type Types } from "mongoose";
 
-const SiteStates = ["connecting", "live", "failed"] as const;
+// removed: taken off the dashboard; the row keeps the hostname this team's (site.repository.ts markRemoved)
+const SiteStates = ["connecting", "live", "failed", "removed"] as const;
 type SiteState = (typeof SiteStates)[number];
+
+// A website's down alert is known by its name: setup makes it, and siteParts.plugin.ts keeps it from being deleted on its own
+export const ALERT_PREFIX = "Down alert for ";
+export const alertName = (hostname: string) => `${ALERT_PREFIX}${hostname}`;
 
 /**
  * Which customer (team) owns which website: the one fact Beacon itself does not keep. A row is made only once connect

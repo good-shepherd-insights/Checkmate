@@ -140,6 +140,9 @@ export const createAgencyService = (
 			const agency = await runAsSystem(() => customers.find(agencyExternalId));
 			if (!agencyOf(agency) || agencyExternalId === externalId)
 				throw new AppError(saasErrors.customerNotFound, { message: "No such agency", service: "beaconOperator" });
+			// never made here: a mistyped id would make a team with no organization
+			if (!(await runAsSystem(() => customers.find(externalId))))
+				throw new AppError(saasErrors.customerNotFound, { message: "No such customer", service: "beaconOperator" });
 			return runAsSystem(() => customers.setAgency(externalId, agencyExternalId));
 		},
 	};

@@ -41,6 +41,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `server/test/unit/saas/oidcService.test.ts`                           | new, not a change: Jest only reads `server/test`; sign-in refuses an email the provider has not verified                                     |
 | `server/test/unit/saas/siteOwnership.test.ts`                         | new, not a change: Jest only reads `server/test`; a website is served only to the team that owns it                                          |
 | `server/test/unit/saas/requestScope.test.ts`                          | new, not a change: Jest only reads `server/test`; installation-wide routes refuse a team's admin, in any letter case                         |
+| `server/test/unit/saas/siteParts.test.ts`                             | new, not a change: Jest only reads `server/test`; a website's own monitor can't be deleted on its own, a removal can                         |
 
 ## What it does
 
@@ -52,6 +53,7 @@ These are the only upstream files this mode touches; the client's own code lives
 - **Paid monitor types** (`customers/`): `hardware`, `docker` and `heartbeat` are refused at the model for a customer's team until switched on. A team with no customer (the operator's own) is unrestricted.
 - **Per-team rate limit**: all of a team's users and API keys together.
 - **Beacon dashboard** (`beacon/`, `client/src/saas/beacon`): a customer's websites (Beacon), adding one (connect), agencies and their clients (Zitadel). Which websites a team owns lives in `saas_sites`; every call that reaches Beacon goes through it.
+- **A website's own monitors** (`beacon/siteParts.plugin.ts`): its uptime and PageSpeed monitors and its down alert can't be deleted on their own (API, API keys or MCP), or the site would look live with nothing watching it. Removing the website deletes them.
 - **Change history** (`audit/`): the website actions a team makes in Beacon (clear cache, refresh pages, settings, removal), recorded on `/api/v1/saas/sites` and kept 365 days in `saas_audit_logs`. Nothing else is recorded.
 
 ## Settings
@@ -97,3 +99,4 @@ A customer not seen yet is created, so billing can switch features on before the
 - A crash mid sign-up can leave a Zitadel org without a Beacon account; remove it in the console.
 - Slack, Teams, Matrix, Pushover, Signalgrid, Mattermost, ntfy, Rocket.Chat and PagerDuty messages still name Checkmate: each provider builds its own text, with no shared hook short of editing 8 upstream files.
 - The branded HTML shell (`brandShell.ts`) is read once per API process: after each client build, restart the API, or pages load a script that no longer exists and stay blank.
+- Removing a website keeps its `saas_sites` row as `removed`: the hostname stays reserved to that team, so only its own connect can add it again. If the domain changes hands, the operator clears it by linking the website to the new customer (`POST /sites`), which takes the removed row over.

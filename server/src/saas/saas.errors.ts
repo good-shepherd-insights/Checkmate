@@ -9,6 +9,8 @@ export const saasErrors = {
 	badSignature: { status: 401, description: "Invalid signature" },
 	siteNotFound: { status: 404, description: "Website not found" },
 	siteTaken: { status: 409, description: "This website is already on another Beacon account." },
+	sitePart: { status: 409, description: "This belongs to a website on Beacon. Remove the website to remove it." },
+	siteMonitorSet: { status: 409, description: "This website already has a different monitor of that kind" },
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist
 	clientNotFound: { status: 404, description: "Client not found" },
 	customerNotFound: { status: 404, description: "Customer not found" },

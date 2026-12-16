@@ -1,4 +1,4 @@
-import { SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
+import { ALERT_PREFIX, SiteModel, type SiteDocument } from "@/saas/beacon/site.model.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -14,13 +14,16 @@ export class SitesRepository {
 		return site.hostname;
 	};
 
-	list = () => SiteModel.find({}, { hostname: 1, state: 1, monitorId: 1, pagespeedMonitorId: 1 }).sort({ createdAt: 1 }).lean();
+	list = () =>
+		SiteModel.find({ state: { $ne: "removed" } }, { hostname: 1, state: 1, monitorId: 1, pagespeedMonitorId: 1 })
+			.sort({ createdAt: 1 })
+			.lean();
 
 	liveOfTeams = (teamIds: string[]) => SiteModel.find({ teamId: { $in: teamIds }, state: "live" }, { teamId: 1, hostname: 1, monitorId: 1 }).lean();
 
 	find = (hostname: string) => SiteModel.findOne({ hostname });
 
-	ownerOf = (hostname: string) => SiteModel.findOne({ hostname }, { teamId: 1 }).lean();
+	ownerOf = (hostname: string) => SiteModel.findOne({ hostname }, { teamId: 1, state: 1, monitorId: 1, pagespeedMonitorId: 1 }).lean();
 
 	exists = async (hostname: string): Promise<boolean> => (await SiteModel.exists({ hostname })) !== null;
 
@@ -55,7 +58,24 @@ export class SitesRepository {
 		await SiteModel.updateOne({ _id: site._id, state: { $ne: "live" } }, { $set: { state: "failed", failure } });
 	};
 
+	// The row stays, so the hostname stays this team's: its own connect can add it again, another team's can't claim it
+	markRemoved = async (site: SiteDocument): Promise<void> => {
+		await SiteModel.updateOne({ _id: site._id }, { $set: { state: "removed" }, $unset: { monitorId: 1, pagespeedMonitorId: 1, failure: 1 } });
+	};
+
+	// Only the operator's link, when a removed website's domain has changed hands
 	remove = async (hostname: string): Promise<void> => {
 		await SiteModel.deleteOne({ hostname });
+	};
+
+	// Whether any of these monitors or alerts is one of the team's websites' own (a removed website keeps none)
+	hasPart = async (kind: "monitor" | "alert", docs: { _id: unknown; notificationName?: string }[]): Promise<boolean> => {
+		const kept = { state: { $ne: "removed" } };
+		if (kind === "monitor") {
+			const ids = docs.map((d) => d._id);
+			return (await SiteModel.exists({ ...kept, $or: [{ monitorId: { $in: ids } }, { pagespeedMonitorId: { $in: ids } }] })) !== null;
+		}
+		const hostnames = docs.flatMap((d) => (d.notificationName?.startsWith(ALERT_PREFIX) ? [d.notificationName.slice(ALERT_PREFIX.length)] : []));
+		return hostnames.length > 0 && (await SiteModel.exists({ ...kept, hostname: { $in: hostnames } })) !== null;
 	};
 }

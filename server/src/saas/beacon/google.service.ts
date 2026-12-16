@@ -30,7 +30,11 @@ type Inspection = { path: string; verdict: string | null; coverage: string | nul
  * Google Search Console, read only, for a team's websites. The customer connects their own Google account once
  * (OAuth, offline access); the refresh token is kept encrypted and nothing is ever written to their account.
  */
-export const createGoogleService = (config: SaasConfig["google"], google: GoogleRepository, services: Pick<ApiServices, "encryptionService">) => {
+export const createGoogleService = (
+	config: SaasConfig["google"],
+	google: GoogleRepository,
+	services: Pick<ApiServices, "encryptionService" | "logger">
+) => {
 	const crypto = services.encryptionService;
 	const required = () => {
 		if (!config || !crypto.isConfigured())
@@ -122,10 +126,11 @@ export const createGoogleService = (config: SaasConfig["google"], google: Google
 		);
 
 	// Ends our access to a Google account; a failed revoke never stops the change the person asked for
-	const revoke = (row: { refreshToken: string }) =>
+	// a failure leaves the grant live at Google with no row left to retry from: logged, for the operator
+	const revoke = (row: { refreshToken: string }, teamId: string) =>
 		oauth()
 			.then((config) => client.tokenRevocation(config, crypto.decrypt(row.refreshToken)))
-			.catch(() => null);
+			.catch((err: unknown) => services.logger.warn({ err, teamId }, "Revoking a Google grant failed"));
 
 	// Search, sitemaps and (separately, as it is slow) page indexing for one of the team's websites
 	const summary = (teamId: string, hostname: string) =>
@@ -187,7 +192,7 @@ export const createGoogleService = (config: SaasConfig["google"], google: Google
 		disconnect: async (teamId: string) => {
 			const row = await google.remove();
 			forget(teamId);
-			if (row) await revoke(row);
+			if (row) await revoke(row, teamId);
 		},
 
 		// Google's redirect after consent: no session there, so the team and site come from the encrypted state. Returns where to send the browser.
@@ -220,7 +225,7 @@ export const createGoogleService = (config: SaasConfig["google"], google: Google
 			);
 			// another Google account replaced: its grant goes too, as on disconnect. Never the same account's: Google revokes the whole
 			// grant (developers.google.com/identity/protocols/oauth2/web-server, revoking a token), so the new token would go with it
-			if (before?.email && typeof email === "string" && email && before.email !== email) await revoke(before);
+			if (before?.email && typeof email === "string" && email && before.email !== email) await revoke(before, parsed.teamId);
 			forget(parsed.teamId);
 			return { hostname: parsed.hostname, outcome: "connected" };
 		},
