@@ -95,6 +95,8 @@ export class WorkerHelper implements IWorkerHelper {
 				// Get all valid team IDs
 				const validTeamIds = await this.teamsRepository.findAllTeamIds();
 				this.logger.debug({ count: validTeamIds.length }, "Found valid teams");
+				// an empty list would make every monitor an orphan: a fresh install has nothing to clean, so anything else is a bad read
+				if (validTeamIds.length === 0) return this.logger.warn("No teams found: orphan cleanup skipped");
 
 				// Remove orphaned monitors (monitors without a valid team)
 				const deletedMonitorCount = await this.monitorsRepository.deleteByTeamIdsNotIn(validTeamIds);
@@ -105,6 +107,7 @@ export class WorkerHelper implements IWorkerHelper {
 				// Remove orphaned monitorStats (stats without a valid monitor)
 				const allMonitorIds = await this.monitorsRepository.findAllMonitorIds();
 				this.logger.debug({ count: allMonitorIds.length }, "Found valid monitors");
+				if (allMonitorIds.length === 0) return this.logger.warn("No monitors found: orphan cleanup skipped");
 
 				const deletedStatsCount = await this.monitorStatsRepository.deleteByMonitorIdsNotIn(allMonitorIds);
 				if (deletedStatsCount > 0) {

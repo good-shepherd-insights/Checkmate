@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material/styles";
 import { typographyLevels } from "@/Utils/Theme/Palette";
 import { Notifications } from "@/Components/notifications/Notifications";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 const EXTERNAL_LINKS = {
 	support: "https://discord.com/invite/NAb6H3UTjK",
@@ -28,7 +29,11 @@ export const HeaderActions = () => {
 	const theme = useTheme();
 	const { t } = useTranslation();
 	const { versionInfo } = useAppVersion();
-	const showUpdate = Boolean(versionInfo?.updateAvailable && versionInfo.latest);
+	const hidden = useHiddenSections().has("appVersion");
+	const brand = useHiddenSections().has("checkmateBrand"); // the links are Checkmate's Discord, docs and changelog
+	const showUpdate = Boolean(
+		!hidden && versionInfo?.updateAvailable && versionInfo.latest
+	);
 	const latestLabel = versionInfo?.latest && formatVersion(versionInfo.latest);
 
 	const linkItems: { key: keyof typeof EXTERNAL_LINKS; icon: ReactNode }[] = [
@@ -102,7 +107,7 @@ export const HeaderActions = () => {
 						rel="noopener noreferrer"
 						alignItems={"center"}
 						justifyContent="center"
-						display="inline-flex"
+						display={brand ? "none" : "inline-flex"}
 						width={HEADER_LINK_WIDTH}
 						height={INPUT_BASE_HEIGHT}
 						color={theme.palette.text.secondary}

@@ -22,6 +22,7 @@ import { EditCardsModal } from "@/Pages/Dashboard/components/EditCardsModal";
 import { WhatsNewDialog } from "@/Components/whats-new/WhatsNewDialog";
 import { useWhatsNew } from "@/Hooks/useWhatsNew";
 import { SortableCard } from "@/Pages/Dashboard/components/SortableCard";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 import {
 	type DashboardCardKey,
 	adminDashboardCardKeys,
@@ -98,10 +99,14 @@ const Dashboard = () => {
 	}, [arranging]);
 	const savedOrder = useSelector((state: RootState) => state.ui.dashboardCardOrder);
 	const cardOrder = useMemo(() => normalizeCardOrder(savedOrder), [savedOrder]);
+	const hiddenSections = useHiddenSections();
 	const availableCardKeys = useMemo(
 		() =>
-			dashboardCardKeys.filter((key) => isAdmin || !adminDashboardCardKeys.includes(key)),
-		[isAdmin]
+			dashboardCardKeys.filter(
+				(key) =>
+					(isAdmin || !adminDashboardCardKeys.includes(key)) && !hiddenSections.has(key)
+			),
+		[isAdmin, hiddenSections]
 	);
 	const hiddenCards = useMemo(() => new Set(hiddenCardsList), [hiddenCardsList]);
 	const orderedVisibleKeys = useMemo(

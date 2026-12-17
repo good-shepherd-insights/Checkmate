@@ -1,0 +1,2 @@
+# The root .gitattributes makes every file text with LF endings; a PNG must stay byte for byte
+*.png binary

@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, useId } from "react";
 import TextField from "@mui/material/TextField";
 import type { TextFieldProps } from "@mui/material";
 import { typographyLevels } from "@/Utils/Theme/Palette";
@@ -17,6 +17,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
 	ref
 ) {
 	const theme = useTheme();
+	const id = useId();
 
 	const innerSx = {
 		width: "100%",
@@ -43,6 +44,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
 	const input = (
 		<TextField
 			{...props}
+			id={props.id ?? id}
 			inputRef={ref}
 			sx={fieldLabel ? innerSx : { ...innerSx, ...sx }}
 		/>
@@ -54,7 +56,12 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
 				spacing={theme.spacing(LAYOUT.XXS)}
 				sx={sx}
 			>
-				<FieldLabel required={required}>{fieldLabel}</FieldLabel>
+				<FieldLabel
+					required={required}
+					htmlFor={props.id ?? id}
+				>
+					{fieldLabel}
+				</FieldLabel>
 				{input}
 			</Stack>
 		);

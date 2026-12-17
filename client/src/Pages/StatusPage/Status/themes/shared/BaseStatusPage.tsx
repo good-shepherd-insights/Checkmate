@@ -44,6 +44,7 @@ import { useStatusPageTheme } from "@/Pages/StatusPage/Status/themes/StatusPageT
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material";
+import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 import { useDocumentTitle } from "@/Hooks/useDocumentTitle";
 
@@ -126,6 +127,7 @@ export const BaseStatusPage = ({
 }: Props) => {
 	const theme = useTheme();
 	const { t } = useTranslation();
+	const hidden = useHiddenSections();
 	const { tokens, mode } = useStatusPageTheme();
 	const styles = useMemo(
 		() => config.createStyles(tokens, mode === "dark"),
@@ -369,6 +371,7 @@ export const BaseStatusPage = ({
 			<Box
 				component="footer"
 				sx={styles.footer}
+				display={hidden.has("poweredBy") ? "none" : undefined}
 			>
 				{t("pages.statusPages.footer.poweredBy")}{" "}
 				<a

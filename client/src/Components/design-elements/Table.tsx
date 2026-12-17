@@ -201,6 +201,8 @@ export function DataTable<
 											size={7}
 											display="flex"
 											alignItems={"center"}
+											minWidth={0}
+											sx={{ overflowWrap: "anywhere", "& > *": { minWidth: 0 } }} // a long value wraps or ellipsizes, never widens the page
 										>
 											{header.render(row)}{" "}
 										</Grid2>

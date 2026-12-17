@@ -1,0 +1,23 @@
+import { ConnectSessionModel } from "@/saas/beacon/site.model.js";
+
+// saas_connect_sessions: who opened a connect session, until its domain is live. Setup runs these as system; under the tenant guard
+// (GET /me) a team sees only its own
+export class ConnectSessionsRepository {
+	open = async (id: string, teamId: string, userId: string): Promise<void> => {
+		await ConnectSessionModel.create({ _id: id, teamId, userId });
+	};
+
+	find = (id: string) => ConnectSessionModel.findById(id).lean();
+
+	// Hostnames another team owns, from this team's sessions
+	taken = () => ConnectSessionModel.distinct("taken");
+
+	// Done: this session, and any older one where this team was told another owned the hostname
+	close = async (id: string, teamId: string, hostname: string): Promise<void> => {
+		await ConnectSessionModel.deleteMany({ $or: [{ _id: id }, { teamId, taken: hostname }] });
+	};
+
+	markTaken = async (id: string, hostname: string): Promise<void> => {
+		await ConnectSessionModel.updateOne({ _id: id }, { $set: { taken: hostname } });
+	};
+}

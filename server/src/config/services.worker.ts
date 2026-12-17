@@ -1,4 +1,5 @@
 import { Resolver } from "dns/promises";
+import { saas } from "@/saas/index.js";
 import { execFile, spawn } from "node:child_process";
 import got from "got";
 import ping from "ping";
@@ -100,19 +101,21 @@ export const buildWorker = async (shared: SharedServices, envSettings: EnvConfig
 	const dnsProvider = new DNSProvider(() => new Resolver());
 	const heartbeatProvider = new HeartbeatProvider();
 
-	const providerRegistry = new ProviderRegistry([
-		pingProvider,
-		httpProvider,
-		pageSpeedProvider,
-		hardwareProvider,
-		dockerProvider,
-		portProvider,
-		gameProvider,
-		grpcProvider,
-		webSocketProvider,
-		dnsProvider,
-		heartbeatProvider,
-	]);
+	const providerRegistry = saas.guardProbes(
+		new ProviderRegistry([
+			pingProvider,
+			httpProvider,
+			pageSpeedProvider,
+			hardwareProvider,
+			dockerProvider,
+			portProvider,
+			gameProvider,
+			grpcProvider,
+			webSocketProvider,
+			dnsProvider,
+			heartbeatProvider,
+		])
+	);
 
 	const proxyResolver = new ProxyResolver(proxiesRepository, settingsService, logger);
 	const bufferService = new BufferService(logger, geoChecksService, dockerLogsService, settingsService, (checks): Promise<void> =>
@@ -173,7 +176,7 @@ export const buildWorker = async (shared: SharedServices, envSettings: EnvConfig
 		checkRollupService
 	);
 
-	const handlers: JobHandlers = {
+	const handlers: JobHandlers = saas.scopeJobHandlers({
 		check: pipeline.handleCheck,
 		evaluate: pipeline.handleEvaluate,
 		"rollup-checks": workerHelper.getRollupChecksJob(),
@@ -184,7 +187,7 @@ export const buildWorker = async (shared: SharedServices, envSettings: EnvConfig
 		"connect-heartbeat": workerHelper.getConnectHeartbeatJob(),
 		"connect-operation": () => connectOperationService.handleJob(),
 		"connect-backup": () => connectScheduleService.handleJob(),
-	};
+	});
 
 	const worker = new DBQueueWorker({
 		logger,

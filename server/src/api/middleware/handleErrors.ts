@@ -36,7 +36,7 @@ const describeError = (error: unknown): ErrorReport => {
 	if (isClientHttpError(error)) {
 		return { status: error.status, message: error.message, service: "bodyParser" };
 	}
-	return { status: 500, message: error instanceof Error ? error.message : "Server error", service: "unknownService" };
+	return { status: 500, message: "Server error", service: "unknownService" }; // its own text (a database message, say) stays in the log
 };
 
 const describeRequest = (req: Request): string | undefined => {

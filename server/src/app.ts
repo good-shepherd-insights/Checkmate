@@ -17,6 +17,7 @@ import { createStatusPageDocumentCsp } from "@/api/middleware/statusPageDocument
 import { createClientConfigScript } from "@/api/middleware/clientConfigScript.js";
 import { ApiServices } from "@/config/services.api.js";
 import { logContext } from "./utils/logger/logContext.js";
+import { saas } from "@/saas/index.js";
 
 export const createApp = ({
 	apiServices: services,
@@ -60,9 +61,12 @@ export const createApp = ({
 	// fallback config.js in the client build output
 	app.get("/config.js", createClientConfigScript(envSettings.clientConfig));
 
+	app.use(saas.brandShell(frontendPath, services));
 	app.use(express.static(frontendPath));
 
 	app.use("/api/v1/monitors/import/json", express.json({ limit: "10mb" }));
+	// hosted mode: connect's signature covers the exact bytes it sent
+	app.use("/api/v1/saas/connect/webhook", express.json({ verify: (req, _res, raw) => Object.assign(req, { rawBody: raw.toString("utf8") }) }));
 	app.use(express.json());
 	app.use(cookieParser());
 
@@ -122,6 +126,9 @@ export const createApp = ({
 
 	// Main app routes
 	setupRoutes(app, controllers, services);
+
+	// an unknown API path gets a JSON 404, never the app shell or a file error that names server paths
+	app.use("/api", (_req, res) => res.status(404).json({ status: 404, msg: "Not found" }));
 
 	// FE routes
 	app.get("/{*splat}", (req, res) => {

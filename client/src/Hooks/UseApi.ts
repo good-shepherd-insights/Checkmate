@@ -176,7 +176,7 @@ export const useDelete = <R = any>() => {
 			return res.data;
 		} catch (err: any) {
 			logger.error("DELETE request failed", err, { endpoint });
-			const errMsg = err?.response?.data?.message || err.message || "An error occurred";
+			const errMsg = err?.response?.data?.msg || err.message || "An error occurred";
 			toastError(errMsg);
 			setError(errMsg);
 			return null;
