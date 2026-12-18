@@ -12,6 +12,7 @@ import type { UserResponse, UserRole } from "@/domain/users/user.type.js";
 import { oidcErrors } from "@/saas/oidc/oidc.errors.js";
 import { AppError } from "@/utils/AppError.js";
 import type { ILogger } from "@/utils/logger/logger.js";
+import { privately } from "@/saas/oidc/privately.js";
 import { runAsSystem } from "@/saas/tenantContext.js";
 import type { Person } from "@/saas/beacon/zitadel.client.js";
 
@@ -75,17 +76,25 @@ export class OidcService implements IOidcService {
 	};
 
 	private config = (): Promise<client.Configuration> => {
-		const { issuer, clientId, clientSecret } = this.oidc();
+		const { issuer, clientId, clientSecret, privateUrl } = this.oidc();
 		const url = new URL(issuer);
 		// plain http only for a provider on this machine (local development); anywhere else it must be https
 		const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-		this.configuration ??= this.discover(
-			url,
-			clientId,
-			clientSecret,
-			undefined,
-			loopback ? { execute: [client.allowInsecureRequests] } : undefined
-		).catch((error: unknown) => {
+		const route = privately(issuer, privateUrl);
+		this.configuration ??= this.discover(url, clientId, clientSecret, undefined, {
+			...(loopback ? { execute: [client.allowInsecureRequests] } : {}),
+			// discovery, token, keys and user info go to the provider's private address when it has one
+			...(privateUrl
+				? {
+						[client.customFetch]: (target: string, options: client.CustomFetchOptions) => {
+							const to = route(target);
+							// the copy types the bytes as fetch's BodyInit wants (Uint8Array<ArrayBuffer>); token request bodies are tiny
+							const body = options.body instanceof Uint8Array ? new Uint8Array(options.body) : options.body;
+							return fetch(to.url, { ...options, body, headers: { ...options.headers, ...to.headers } });
+						},
+					}
+				: {}),
+		}).catch((error: unknown) => {
 			this.configuration = null; // retry discovery on the next sign-in
 			throw error;
 		});
@@ -109,7 +118,7 @@ export class OidcService implements IOidcService {
 
 	finish = async (callbackQuery: string, pending: string | undefined) => {
 		const settings = this.settingsService.getSettings();
-		const { redirectUri, tenantClaim, roleClaim, adminRole, operatorSubjects } = this.oidc();
+		const { redirectUri, roleClaim, adminRole, operatorSubjects } = this.oidc();
 
 		let claims: client.IDToken;
 		let accessToken: string;
@@ -142,8 +151,7 @@ export class OidcService implements IOidcService {
 			user = await runAsSystem(this.operator);
 		} else {
 			const person = await this.personOf(claims, accessToken);
-			const customer = claims[tenantClaim];
-			if (typeof customer !== "string" || customer === "") throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
+			const customer = this.customerOf(claims);
 			const role: UserRole[] = roleClaim && hasRole(claims[roleClaim], adminRole, customer) ? ["admin"] : ["user"];
 			user = await runAsSystem(() => this.provision(customer, claims.sub, person, role));
 		}
@@ -158,6 +166,15 @@ export class OidcService implements IOidcService {
 		if (!config.serverMetadata().end_session_endpoint) return null;
 		const after = this.oidc().postLogoutRedirectUri ?? `${this.settingsService.getSettings().clientHost}/login`;
 		return client.buildEndSessionUrl(config, { post_logout_redirect_uri: after }).href;
+	};
+
+	// The customer the provider names; a refused tenant (e.g. the provider's own admin organization) is none
+	private customerOf = (claims: client.IDToken): string => {
+		const { tenantClaim, refusedTenants } = this.oidc();
+		const customer = claims[tenantClaim];
+		if (typeof customer !== "string" || customer === "" || refusedTenants.includes(customer))
+			throw new AppError(oidcErrors.noCustomer, { service: SERVICE_NAME });
+		return customer;
 	};
 
 	// The person as the provider knows them; the ID token may leave the profile to the userinfo endpoint. Nothing is made up.

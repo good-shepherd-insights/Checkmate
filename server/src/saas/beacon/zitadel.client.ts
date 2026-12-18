@@ -1,5 +1,6 @@
 import type { SaasConfig } from "@/saas/config.js";
 import { answeredStatus, callJson } from "@/saas/beacon/http.js";
+import { privately } from "@/saas/oidc/privately.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 import type { ILogger } from "@/utils/logger/logger.js";
@@ -21,10 +22,11 @@ type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string 
 export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogger) => {
 	const call = <T>(path: string, body?: unknown, orgId?: string, method = body === undefined ? "GET" : "POST") => {
 		if (!config) throw new AppError(saasErrors.notConfigured, { service: "zitadel" });
-		return callJson<T>("Zitadel", `${config.url}${path}`, {
+		const target = privately(config.url, config.privateUrl)(`${config.url}${path}`);
+		return callJson<T>("Zitadel", target.url, {
 			method,
 			body: body === undefined ? undefined : JSON.stringify(body),
-			headers: orgId ? { "x-zitadel-orgid": orgId } : {},
+			headers: { ...target.headers, ...(orgId ? { "x-zitadel-orgid": orgId } : {}) },
 			token: config.token,
 		});
 	};

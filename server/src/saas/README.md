@@ -74,8 +74,10 @@ These are the only upstream files this mode touches; the client's own code lives
 | `OIDC_ROLE_CLAIM`                | No                 | ID token claim holding roles. Zitadel: `urn:zitadel:iam:org:project:roles`. Absent: everyone is a user                                                               |
 | `OIDC_ADMIN_ROLE`                | No                 | Role that makes someone an admin of their team (default `admin`). Nobody becomes superadmin this way                                                                 |
 | `OIDC_OPERATOR_SUBJECTS`         | No                 | Provider user ids (`sub`), comma separated, that sign in as the operator (the superadmin account). Only this list grants it, never the provider                      |
+| `OIDC_REFUSED_TENANTS`           | No                 | Tenant claim values, comma separated, that are never a customer: their sign-in is refused (`noCustomer`). Zitadel: list the default (admin) organization's id        |
 | `OIDC_POST_LOGOUT_REDIRECT_URI`  | No                 | Where the provider sends the browser after logout, such as its own "signed out" page. Must be registered on the provider app. Default `<CLIENT_HOST>/login`          |
 | `OIDC_SCOPES`                    | No                 | Default `openid email profile`. Zitadel adds the organization claim only for `urn:zitadel:iam:user:resourceowner`, and roles for `urn:zitadel:iam:org:project:roles` |
+| `PROVIDER_PRIVATE_URL`           | No                 | The provider's private address (e.g. `http://127.0.0.1:8096`) when it is not on the internet. Discovery, token, keys, user info and Zitadel API calls go there, with `X-Forwarded-Host`/`-Proto` naming the public origin |
 | `ZITADEL_ORG_NAME_CACHE_SECONDS` | No                 | How long an organization's name from Zitadel is reused (default `300`); a rename shows within it                                                                     |
 
 Set `TOKEN_TTL=1h` in hosted mode, so access ends within an hour of someone being removed at the provider.

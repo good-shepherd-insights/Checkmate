@@ -22,9 +22,13 @@ const saasEnvSchema = z
 		OIDC_ADMIN_ROLE: z.string().default("admin"),
 		// Provider user ids (sub) that sign in as the operator (the superadmin account), comma separated; the provider can never grant it
 		OIDC_OPERATOR_SUBJECTS: z.string().default(""),
+		// Tenant claim values that are never a customer, comma separated: e.g. the provider's own admin organization
+		OIDC_REFUSED_TENANTS: z.string().default(""),
 		// Where the provider sends the browser after logout, e.g. its own "signed out" page; registered on the provider app. Default <CLIENT_HOST>/login
 		OIDC_POST_LOGOUT_REDIRECT_URI: z.url("OIDC_POST_LOGOUT_REDIRECT_URI must be a valid URL").optional(),
 		OIDC_SCOPES: z.string().default("openid email profile"), // some providers add the customer or roles only when asked for by scope
+		// The provider's private address (e.g. http://127.0.0.1:8096) when it is not on the internet: server-side calls go there
+		PROVIDER_PRIVATE_URL: z.url("PROVIDER_PRIVATE_URL must be a valid URL").optional(),
 		// The Beacon dashboard: Beacon's API, connect (domain setup) and Zitadel's API for agencies. Each part is off without its settings.
 		BEACON_API_URL: z.url("BEACON_API_URL must be a valid URL").optional(),
 		BEACON_API_TOKEN: z.string().optional(),
@@ -47,6 +51,12 @@ const saasEnvSchema = z
 		path: ["OIDC_ISSUER"],
 	});
 
+const list = (value: string) =>
+	value
+		.split(",")
+		.map((item) => item.trim())
+		.filter(Boolean);
+
 const parseSaasConfig = (env: Record<string, string | undefined>) => {
 	const parsed = saasEnvSchema.parse(env);
 	return {
@@ -64,6 +74,7 @@ const parseSaasConfig = (env: Record<string, string | undefined>) => {
 				? {
 						url: parsed.ZITADEL_API_URL,
 						token: parsed.ZITADEL_API_TOKEN,
+						privateUrl: parsed.PROVIDER_PRIVATE_URL,
 						projectId: parsed.ZITADEL_PROJECT_ID,
 						orgNameCacheMs: parsed.ZITADEL_ORG_NAME_CACHE_SECONDS * 1000,
 					}
@@ -84,11 +95,11 @@ const parseSaasConfig = (env: Record<string, string | undefined>) => {
 						tenantClaim: parsed.OIDC_TENANT_CLAIM,
 						roleClaim: parsed.OIDC_ROLE_CLAIM,
 						adminRole: parsed.OIDC_ADMIN_ROLE,
-						operatorSubjects: parsed.OIDC_OPERATOR_SUBJECTS.split(",")
-							.map((s) => s.trim())
-							.filter(Boolean),
+						operatorSubjects: list(parsed.OIDC_OPERATOR_SUBJECTS),
+						refusedTenants: list(parsed.OIDC_REFUSED_TENANTS),
 						postLogoutRedirectUri: parsed.OIDC_POST_LOGOUT_REDIRECT_URI,
 						scopes: parsed.OIDC_SCOPES,
+						privateUrl: parsed.PROVIDER_PRIVATE_URL,
 					}
 				: null,
 	};
