@@ -42,6 +42,10 @@ describe("installation-wide routes are the operator's", () => {
 		["GET", "/API/v1/Logs"],
 		["GET", "/api/v1/QUEUE/jobs"],
 		["PATCH", "/Api/V1/Settings"],
+		// deleting a user leaves their sign-in: people are removed through Beacon's team route
+		["DELETE", "/api/v1/auth/users/u2"],
+		["DELETE", "/api/v1/auth/user"],
+		["DELETE", "/api/v1/auth/user/"],
 	])("refuses a team's admin: %s %s", async (method, path) => {
 		expect(await status(method, path)).toBe(403);
 	});
@@ -54,5 +58,6 @@ describe("installation-wide routes are the operator's", () => {
 		expect(await status("GET", "/api/v1/settings")).toBe(200);
 		expect(await status("GET", "/api/v1/monitors")).toBe(200);
 		expect(await status("GET", "/api/v1/logsheet")).toBe(200); // a prefix match needs the slash
+		expect(await status("GET", "/api/v1/auth/users/u2")).toBe(200);
 	});
 });

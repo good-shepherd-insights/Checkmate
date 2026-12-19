@@ -70,8 +70,8 @@ export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports
 		send(res, await beacon.update(hostname, settingsBody.parse(req.body)), "Settings saved");
 	});
 
-	// Remove a website from Beacon's dashboard (agency only); Beacon keeps serving it
-	router.delete("/:hostname", requireAdmin, agency.requireAgency, async (req, res) => {
+	// Remove a website from Beacon's dashboard (any admin of the team that owns it); Beacon keeps serving it
+	router.delete("/:hostname", requireAdmin, async (req, res) => {
 		const hostname = await owned(req);
 		await setup.remove(String(req.user?.teamId), hostname);
 		send(res, { hostname }, "Website removed");

@@ -14,6 +14,7 @@ import { SitesRepository } from "@/saas/beacon/site.repository.js";
 import { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
 import { SiteMonitorsRepository } from "@/saas/beacon/site-monitors.repository.js";
 import { createSitesRouter } from "@/saas/beacon/sites.js";
+import { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
 import { createZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import { runAsSystem } from "@/saas/tenantContext.js";
 import { saasErrors } from "@/saas/saas.errors.js";
@@ -66,7 +67,7 @@ export const mountBeacon = (
 		() => `${services.settingsService.getSettings().clientHost}/beacon/websites`
 	);
 	const crawlers = createCrawlerReports(beacon);
-	const agencyService = createAgencyService(customers, sites, sessions, zitadel, crawlers, services);
+	const agencyService = createAgencyService(customers, sites, sessions, zitadel, crawlers, new IdentitiesRepository(), services);
 	const agency = createAgency(agencyService);
 
 	// connect's events: no sign-in but connect's signature; only the session id is used, the rest is read back from connect

@@ -3,6 +3,8 @@ import type { ErrorDefinition } from "@/utils/AppError.js";
 export const saasErrors = {
 	signInWithProvider: { status: 401, description: "This account signs in with its provider" },
 	emailFromProvider: { status: 403, description: "Your email comes from your sign-in account. Change it there." },
+	monitorLimit: { status: 403, description: "This account has reached its monitor limit" },
+	intervalTooShort: { status: 400, description: "Checks can't run that often" },
 	typeNotEnabled: { status: 403, description: "This monitor type is not switched on for this team" },
 	operatorOnly: { status: 403, description: "Only the operator can do this" },
 	operatorTokenInvalid: { status: 401, description: "Invalid operator token" },
@@ -16,6 +18,8 @@ export const saasErrors = {
 	},
 	siteMonitorSet: { status: 409, description: "This website already has a different monitor of that kind" },
 	agencyOnly: { status: 404, description: "Not found" }, // a customer can't tell agency routes exist
+	memberNotFound: { status: 404, description: "Team member not found" },
+	cannotRemoveSelf: { status: 409, description: "You can't remove yourself" },
 	clientNotFound: { status: 404, description: "Client not found" },
 	customerNotFound: { status: 404, description: "Customer not found" },
 	emailTaken: { status: 409, description: "That email already has an account. Use a different email." },

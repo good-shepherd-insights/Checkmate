@@ -8,6 +8,7 @@ import type { Person, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
+import type { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
 import { inBatches } from "@/saas/beacon/http.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -30,7 +31,8 @@ export const createAgencyService = (
 	sessions: ConnectSessionsRepository,
 	zitadel: ZitadelClient,
 	crawlerReports: CrawlerReports,
-	services: Pick<ApiServices, "monitorService" | "settingsService" | "logger">
+	identities: IdentitiesRepository,
+	services: Pick<ApiServices, "monitorService" | "settingsService" | "usersRepository" | "logger">
 ) => {
 	// The client rows: each client's websites, each with its monitor's state and 30 days of uptime (read live) and crawler visits
 	const clientRows = async (clients: Customer[]) => {
@@ -130,6 +132,20 @@ export const createAgencyService = (
 
 		members: async (teamId: string) => zitadel.members(await orgOf(teamId)),
 		invite: async (teamId: string, member: Person, admin: boolean) => zitadel.inviteMember(await orgOf(teamId), member, admin),
+
+		// The person's sign-in goes first (at Zitadel, the only way in), then their user here, so a next sign-in can't remake them
+		removeMember: async (teamId: string, callerId: string, memberId: string) => {
+			if (!(await zitadel.members(await orgOf(teamId))).some((m) => m.userId === memberId))
+				throw new AppError(saasErrors.memberNotFound, { service: SERVICE_NAME });
+			const userId = await runAsSystem(() => identities.findUserIdBySubject(memberId));
+			if (userId === callerId) throw new AppError(saasErrors.cannotRemoveSelf, { service: SERVICE_NAME });
+			await zitadel.deleteUser(memberId);
+			if (!userId) return; // never signed in: nothing here
+			await runAsSystem(async () => {
+				await identities.unlink(memberId);
+				await services.usersRepository.deleteById(userId);
+			}).catch((err: unknown) => services.logger.error({ err, userId, memberId }, "Removing a member's user failed; their sign-in is gone"));
+		},
 
 		// The operator puts a customer under an agency
 		linkAgency: async (externalId: string, agencyExternalId: string) => {

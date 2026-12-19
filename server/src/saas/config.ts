@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { booleanCoercion } from "@/api/validation/shared.js";
 
+const MAX_SESSION_SECONDS = 60 * 60;
+// stricter than jsonwebtoken's own reading of TOKEN_TTL: only <number>s, m or h; anything else (or unset, upstream's 99d) is refused
+export const sessionSeconds = (ttl: string | undefined) => {
+	const match = /^(\d+)([smh])$/.exec(ttl ?? "");
+	if (!match) return Infinity;
+	return Number(match[1]) * (match[2] === "h" ? 3600 : match[2] === "m" ? 60 : 1);
+};
+
 const saasEnvSchema = z
 	.object({
 		SAAS_ENABLED: booleanCoercion.default(false),
@@ -8,6 +16,9 @@ const saasEnvSchema = z
 		TEAM_API_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(1200),
 		// Clients and members one team may invite an hour: each tells whether an email has an account at Zitadel
 		TEAM_INVITES_PER_HOUR: z.coerce.number().int().positive().default(20),
+		// Monitors one team may have, and the shortest time between two checks of one monitor
+		TEAM_MONITOR_LIMIT: z.coerce.number().int().positive().default(50),
+		MONITOR_MIN_INTERVAL_SECONDS: z.coerce.number().int().positive().default(60),
 		// Bearer token for the operator API (billing sets paid monitor types with it); the API is off without one
 		SAAS_OPERATOR_TOKEN: z.string().min(32, "SAAS_OPERATOR_TOKEN must be at least 32 characters").optional(),
 		// Sign in with an OpenID Connect provider (Beacon); on when OIDC_ISSUER is set
@@ -43,10 +54,16 @@ const saasEnvSchema = z
 		GOOGLE_CLIENT_ID: z.string().optional(),
 		GOOGLE_CLIENT_SECRET: z.string().optional(),
 		GOOGLE_REDIRECT_URI: z.url("GOOGLE_REDIRECT_URI must be a valid URL").optional(),
+		TOKEN_TTL: z.string().optional(), // upstream's session length (envValidation.ts), read here only to cap it
 	})
 	.refine((env) => !env.OIDC_ISSUER || (env.OIDC_CLIENT_ID && env.OIDC_REDIRECT_URI && env.OIDC_TENANT_CLAIM), {
 		message: "OIDC_ISSUER needs OIDC_CLIENT_ID, OIDC_REDIRECT_URI and OIDC_TENANT_CLAIM",
 		path: ["OIDC_ISSUER"],
+	})
+	// sessions are signed tokens nobody looks up, so a removed member stays signed in until theirs ends
+	.refine((env) => !env.SAAS_ENABLED || sessionSeconds(env.TOKEN_TTL) <= MAX_SESSION_SECONDS, {
+		message: "Hosted mode needs TOKEN_TTL of 1h or less, written like 30m or 1h",
+		path: ["TOKEN_TTL"],
 	});
 
 const list = (value: string) =>
@@ -61,6 +78,8 @@ const parseSaasConfig = (env: Record<string, string | undefined>) => {
 		enabled: parsed.SAAS_ENABLED,
 		teamApiLimitPerMinute: parsed.TEAM_API_LIMIT_PER_MINUTE,
 		teamInvitesPerHour: parsed.TEAM_INVITES_PER_HOUR,
+		teamMonitorLimit: parsed.TEAM_MONITOR_LIMIT,
+		minIntervalMs: parsed.MONITOR_MIN_INTERVAL_SECONDS * 1000,
 		beacon: parsed.BEACON_API_URL && parsed.BEACON_API_TOKEN ? { url: parsed.BEACON_API_URL, token: parsed.BEACON_API_TOKEN } : null,
 		connect:
 			parsed.CONNECT_API_KEY && parsed.CONNECT_WEBHOOK_SECRET

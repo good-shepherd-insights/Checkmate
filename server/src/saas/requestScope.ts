@@ -18,7 +18,9 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 const isOperatorRoute = (req: Request) => {
 	// Express matches routes whatever the letters' case: /API/v1/Logs reaches the logs route, so it must be refused here too
 	const path = (req.originalUrl.split("?")[0] ?? "").toLowerCase();
-	return OPERATOR_PREFIXES.some((prefix) => under(path, prefix)) || (under(path, "/api/v1/settings") && req.method !== "GET");
+	// deleting a user here leaves their sign-in, which remakes them: people are removed at /api/v1/saas/team/members
+	const userDelete = req.method === "DELETE" && (under(path, "/api/v1/auth/users") || under(path, "/api/v1/auth/user"));
+	return OPERATOR_PREFIXES.some((prefix) => under(path, prefix)) || (under(path, "/api/v1/settings") && req.method !== "GET") || userDelete;
 };
 
 const operatorOnly: RequestHandler = (req, _res, next) => {

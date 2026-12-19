@@ -137,6 +137,7 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 				})
 			).result?.length ?? 0) > 0,
 		deleteOrg: (orgId: string) => call(`/v2/organizations/${orgId}`, undefined, undefined, "DELETE"),
+		deleteUser: (userId: string) => call(`/v2/users/${userId}`, undefined, undefined, "DELETE"),
 
 		// A new customer's organization made ready: the Checkmate project granted to it and its first admin invited.
 		// No wording copy: the login always shows the instance's.

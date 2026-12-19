@@ -31,6 +31,7 @@ const person = z.object({ email: z.email(), firstName: personName, lastName: per
 const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
 const newMember = person.extend({ admin: z.boolean() });
 const switchBody = z.object({ teamId: z.string().min(1).max(64) });
+const memberParam = z.object({ userId: z.string().regex(/^\d{1,32}$/) }); // a Zitadel user id
 
 // Agencies' routes (Beacon's /me, /agency and /team); the work is in agency.service.ts
 export const createAgency = (agency: AgencyService) => {
@@ -67,6 +68,11 @@ export const createAgency = (agency: AgencyService) => {
 	router.post("/team/members", requireAdmin, inviteLimiter, async (req, res) => {
 		const { admin, ...member } = newMember.parse(req.body);
 		send(res, { userId: await agency.invite(teamOf(req), member, admin) }, "Invitation sent");
+	});
+
+	router.delete("/team/members/:userId", requireAdmin, async (req, res) => {
+		await agency.removeMember(teamOf(req), String(req.user?.id), memberParam.parse(req.params).userId);
+		send(res, null, "Member removed");
 	});
 
 	return { router, requireAgency };
