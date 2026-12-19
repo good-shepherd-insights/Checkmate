@@ -118,8 +118,8 @@ export const Shell = () => {
 	);
 };
 
-// Beacon's pages and Checkmate's monitoring screens on a phone: top bar (sticky on a phone), the page, the phone's tab bar
-export const Frame = ({
+// Beacon's pages: top bar (sticky on a phone), the page, the phone's tab bar
+const Frame = ({
 	top,
 	nav,
 	children,

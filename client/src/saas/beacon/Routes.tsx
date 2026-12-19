@@ -7,13 +7,11 @@ import {
 	useLocation,
 	useParams,
 } from "react-router-dom";
-import { useSelector } from "react-redux";
 import { SWRConfig } from "swr";
 import { useTranslation } from "react-i18next";
-import { Box, Button, useMediaQuery, useTheme } from "@mui/material";
-import type { RootState } from "@/Types/state";
+import { Box, Button } from "@mui/material";
 import { useToast } from "@/Hooks/UseToast";
-import { useIsAdmin, useIsSuperAdmin } from "@/Hooks/useIsAdmin";
+import { useIsAdmin } from "@/Hooks/useIsAdmin";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
 import { useAddWebsite, useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
@@ -25,8 +23,6 @@ import { Clients } from "@/saas/beacon/pages/Clients";
 import { Crawlers } from "@/saas/beacon/pages/Crawlers";
 import { Google } from "@/saas/beacon/pages/Google";
 import { More } from "@/saas/beacon/pages/More";
-import { MonitoringPhone } from "@/saas/beacon/MonitoringPhone";
-import { MONITORING_MORE } from "@/saas/beacon/navItems";
 import { Overview } from "@/saas/beacon/pages/Overview";
 import { PageSpeed } from "@/saas/beacon/pages/PageSpeed";
 import { Pages } from "@/saas/beacon/pages/Pages";
@@ -41,8 +37,8 @@ import { Taken, Websites } from "@/saas/beacon/pages/Websites";
 
 // Checkmate's own sign-in pages: in hosted mode Beacon signs everyone in, so they never render
 const SIGN_IN = ["/login", "/register", "/forgot-password", "/set-new-password"];
-// Pages anyone may open, signed in or not (public status pages)
-const OPEN = ["/status"];
+// Pages anyone may open, signed in or not: a website's public status page
+const OPEN = ["/status/public"];
 const HOME = (
 	<Navigate
 		to="/beacon"
@@ -135,24 +131,18 @@ const AgencyOnly = ({ children }: { children: ReactNode }) => {
 const agency = (page: ReactNode) => <AgencyOnly>{page}</AgencyOnly>;
 
 /**
- * Hosted mode's routes, around Checkmate's own. /beacon is the Beacon dashboard. A customer has no use for
- * Checkmate's screens, so a signed-in customer is sent to it; agencies and the operator keep them (Monitoring).
- * With hosted mode off this renders Checkmate's routes untouched.
+ * Hosted mode's routes, around Checkmate's own. /beacon is the Beacon dashboard and the only one: every other
+ * Checkmate screen sends everyone to it, the operator included, and only public status pages stay open.
+ * Checkmate's API stays the engine underneath. With hosted mode off this renders Checkmate's routes untouched.
  */
 export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	const hosted = useHosted();
 	const pathname = useLocation().pathname.toLowerCase(); // routes match any case, so the checks here do too
-	// a new page opens at its top, Beacon's and Checkmate's alike, not at the last page's scroll
+	// a new page opens at its top, not at the last page's scroll
 	useEffect(() => {
 		if (hosted) window.scrollTo(0, 0);
 	}, [hosted, pathname]);
-	// noSsr: measured on the first render, or a phone would be sent away before the query answers
-	const phone = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
-	const signedIn = useSelector((state: RootState) => Boolean(state.auth.authToken));
-	const superadmin = useIsSuperAdmin();
 	const signIn = under(pathname, SIGN_IN);
-	const open = signIn || under(pathname, OPEN);
-	const me = useMe(Boolean(hosted && signedIn && !open));
 	const { t } = useTranslation();
 	const { toastError } = useToast();
 
@@ -160,30 +150,7 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 	if (!hosted) return children;
 	brandAsBeacon(); // before any child renders the name
 	if (signIn) return <ProviderSignIn />;
-	if (open) return children;
-	if (pathname === MONITORING_MORE)
-		return !phone ? (
-			<Navigate
-				to="/dashboard"
-				replace
-			/>
-		) : (
-			<ProtectedRoute>
-				<MonitoringPhone>
-					<More monitoring />
-				</MonitoringPhone>
-			</ProtectedRoute>
-		);
-	// upstream's Account screens have nothing to do here (provider sign-in, no invites): Beacon's own instead
-	if (under(pathname, ["/account"]))
-		return (
-			<Navigate
-				to={under(pathname, ["/account/team"]) ? "/beacon/team" : "/beacon/profile"}
-				replace
-			/>
-		);
-	// upstream's Logs are the operator's (the server refuses anyone else their data), so a typed URL goes home too
-	if (!superadmin && under(pathname, ["/logs"])) return HOME;
+	if (under(pathname, OPEN)) return children;
 	if (pathname === "/beacon" || pathname.startsWith("/beacon/"))
 		return (
 			<ProtectedRoute>
@@ -285,8 +252,5 @@ export const SaasRoutes = ({ children }: { children: ReactNode }) => {
 				</Routes>
 			</ProtectedRoute>
 		);
-	if (pathname === "/") return HOME;
-	if (!signedIn || superadmin) return children;
-	if (!me.data) return me.error ? <LoadFailed /> : null; // not known yet: nothing, rather than a screen a customer can't use
-	return me.data.agency || me.data.client ? children : HOME;
+	return HOME; // signed out, /beacon then asks to sign in
 };

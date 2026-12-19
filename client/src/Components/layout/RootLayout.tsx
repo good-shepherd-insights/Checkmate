@@ -6,20 +6,11 @@ import { useSidebar } from "@/Hooks/useSidebar";
 
 import { useTheme } from "@mui/material";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
-import { MonitoringPhone } from "@/saas/beacon/MonitoringPhone";
 
 const RootLayout = () => {
 	const theme = useTheme();
-	const isSmall = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
+	const isSmall = useMediaQuery(theme.breakpoints.down("md"));
 	const { collapsedWidth } = useSidebar();
-	const hosted = useHiddenSections().has("checkmateBrand");
-	if (isSmall && hosted)
-		return (
-			<MonitoringPhone>
-				<Outlet />
-			</MonitoringPhone>
-		);
 
 	return (
 		<Stack flexDirection="row">
