@@ -40,7 +40,7 @@ import { useStatusPageTheme } from "@/Pages/StatusPage/Status/themes/StatusPageT
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
+import { useHiddenSections } from "@/saas/useHiddenSections";
 
 type StatusPageMonitor = Monitor;
 

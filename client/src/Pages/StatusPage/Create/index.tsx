@@ -36,7 +36,6 @@ import { MonitorSelectedRow } from "@/Components/monitors/MonitorSelectedRow";
 import { FormAutocompleteField } from "@/Components/inputs/forms/FormAutoCompleteField";
 import { FormCheckboxField } from "@/Components/inputs/forms/FormCheckboxField";
 import { FormColorField } from "@/Components/inputs/forms/FormColorField";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 const ThemePickerField = () => {
 	const { field: themeField } = useController<StatusPageFormData, "theme">({
@@ -86,7 +85,6 @@ const CreateStatusPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const { url } = useParams<{ url: string }>();
-	const hidden = useHiddenSections();
 
 	const isCreate = typeof url === "undefined";
 
@@ -281,20 +279,18 @@ const CreateStatusPage = () => {
 										"pages.statusPages.form.basicInfo.option.url.placeholder"
 									)}
 								/>
-								{!hidden.has("customDomain") && (
-									<FormTextField
-										name="customDomain"
-										fieldLabel={t(
-											"pages.statusPages.form.basicInfo.option.customDomain.label"
-										)}
-										placeholder={t(
-											"pages.statusPages.form.basicInfo.option.customDomain.placeholder"
-										)}
-										helperText={t(
-											"pages.statusPages.form.basicInfo.option.customDomain.helper"
-										)}
-									/>
-								)}
+								<FormTextField
+									name="customDomain"
+									fieldLabel={t(
+										"pages.statusPages.form.basicInfo.option.customDomain.label"
+									)}
+									placeholder={t(
+										"pages.statusPages.form.basicInfo.option.customDomain.placeholder"
+									)}
+									helperText={t(
+										"pages.statusPages.form.basicInfo.option.customDomain.helper"
+									)}
+								/>
 							</Stack>
 						}
 					/>

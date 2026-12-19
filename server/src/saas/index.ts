@@ -2,7 +2,7 @@
  * Hosted (SaaS) mode: everything that turns Checkmate into a multi-customer service lives in this folder.
  * Upstream code calls only the hooks exported here; with SAAS_ENABLED unset each hook is a no-op or a pass-through.
  */
-import { Router, type Application, type RequestHandler } from "express";
+import type { Application, RequestHandler } from "express";
 import { createVerifyMcpApiKey } from "@/api/middleware/verifyMcpApiKey.js";
 import type { JobHandlers } from "@/worker/worker.interface.js";
 import { scopeJobHandlers } from "@/saas/jobs.js";
@@ -19,7 +19,7 @@ import { auditLogRoutes } from "@/saas/audit/audit-log.routes.js";
 import { createAuditChanges } from "@/saas/audit/auditChanges.js";
 import { saasConfig } from "@/saas/config.js";
 import { CustomersRepository } from "@/saas/customers/customer.repository.js";
-import { createFeaturesHandler, createOperatorRouter } from "@/saas/customers/customer.routes.js";
+import { createOperatorRouter } from "@/saas/customers/customer.routes.js";
 import { mountBeacon } from "@/saas/beacon/index.js";
 import { IdentitiesRepository } from "@/saas/oidc/identity.repository.js";
 import OidcController from "@/saas/oidc/oidc.controller.js";
@@ -122,9 +122,6 @@ export const saas = {
 			buildRouter(oidcRoutes, new OidcController(oidcService, saasConfig.oidc, settingsService, logger), auth)
 		);
 
-		const team = Router();
-		team.get("/features", auth.jwt, createFeaturesHandler(customers));
-		app.use("/api/v1/saas", team);
 		// mounted at its table's prefix, as config/routes.ts does: buildRouter adds only the route paths
 		app.use(`/api/v1/saas${auditLogRoutes.prefix}`, buildRouter(auditLogRoutes, new AuditLogController(auditLogService), auth));
 		const operator = saasConfig.operatorToken ? createOperatorRouter(customers, saasConfig.operatorToken) : null;

@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Settings } from "lucide-react";
 import { useTheme } from "@mui/material/styles";
 import { useIsAdmin } from "@/Hooks/useIsAdmin";
@@ -17,7 +16,6 @@ export type ActionMenuItem = {
 export const ActionsMenu = ({ items }: { items: ActionMenuItem[] }) => {
 	const isAdmin = useIsAdmin();
 	const theme = useTheme();
-	const { t } = useTranslation();
 	const [anchorEl, setAnchorEl] = useState<null | any>(null);
 	const open = Boolean(anchorEl);
 
@@ -36,7 +34,6 @@ export const ActionsMenu = ({ items }: { items: ActionMenuItem[] }) => {
 	return (
 		<div>
 			<IconButton
-				aria-label={t("common.table.headers.actions")}
 				onClick={handleClick}
 				sx={{
 					"&:hover": {

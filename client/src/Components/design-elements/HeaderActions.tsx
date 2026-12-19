@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material/styles";
 import { typographyLevels } from "@/Utils/Theme/Palette";
 import { Notifications } from "@/Components/notifications/Notifications";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
+import { useHiddenSections } from "@/saas/useHiddenSections";
 
 const EXTERNAL_LINKS = {
 	support: "https://discord.com/invite/NAb6H3UTjK",

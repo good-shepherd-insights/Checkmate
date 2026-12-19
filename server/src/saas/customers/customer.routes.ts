@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import type { CustomersRepository } from "@/saas/customers/customer.repository.js";
-import { CustomerFeatures, PaidMonitorTypes } from "@/saas/customers/paidMonitorTypes.js";
+import { CustomerFeatures } from "@/saas/customers/paidMonitorTypes.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { AppError } from "@/utils/AppError.js";
 
@@ -46,12 +46,3 @@ export const createOperatorRouter = (customers: CustomersRepository, operatorTok
 	});
 	return router;
 };
-
-// The signed-in team's paid monitor types, so the client can hide the rest; null = nothing restricted
-export const createFeaturesHandler =
-	(customers: CustomersRepository): RequestHandler =>
-	async (req, res) => {
-		const teamId = String(req.user?.teamId);
-		const enabledFeatures = await customers.findEnabledFeatures(teamId); // runs as the caller's team
-		res.json({ success: true, msg: "Features retrieved successfully", data: { paidMonitorTypes: PaidMonitorTypes, enabledFeatures } });
-	};

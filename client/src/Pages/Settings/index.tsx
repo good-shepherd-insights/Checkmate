@@ -76,7 +76,6 @@ import {
 	type TimeFormat,
 } from "@/Utils/TimeUtils";
 import { fontWeights } from "@/Utils/Theme/Palette";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 const SETTINGS_TABS = [
 	{
@@ -227,13 +226,9 @@ export const SettingsPage = () => {
 	const { toastError } = useToast();
 	const [searchParams, setSearchParams] = useSearchParams();
 
-	const hidden = useHiddenSections();
 	const visibleTabs = useMemo(
-		() =>
-			SETTINGS_TABS.filter(
-				(tab) => (!("adminOnly" in tab) || isAdmin) && !hidden.has(tab.key)
-			),
-		[isAdmin, hidden]
+		() => SETTINGS_TABS.filter((tab) => !("adminOnly" in tab) || isAdmin),
+		[isAdmin]
 	);
 
 	const requestedTab = searchParams.get("tab");
@@ -544,8 +539,6 @@ export const SettingsPage = () => {
 					<Tabs
 						value={activeTab}
 						onChange={(_, value: SettingsTabKey) => handleTabChange(value)}
-						variant="scrollable"
-						allowScrollButtonsMobile
 					>
 						{visibleTabs.map((tab) => (
 							<Tab
@@ -663,53 +656,49 @@ export const SettingsPage = () => {
 									}
 								/>
 								{/* URL Settings */}
-								{!hidden.has("showURL") && (
-									<ConfigBox
-										title={t("pages.settings.form.url.title")}
-										subtitle={t("pages.settings.form.url.description")}
-										rightContent={
-											<FormSwitchField
-												name="showURL"
-												label={t("pages.settings.form.url.option.showURL.label")}
-												labelPlacement="start"
-											/>
-										}
-									/>
-								)}
+								<ConfigBox
+									title={t("pages.settings.form.url.title")}
+									subtitle={t("pages.settings.form.url.description")}
+									rightContent={
+										<FormSwitchField
+											name="showURL"
+											label={t("pages.settings.form.url.option.showURL.label")}
+											labelPlacement="start"
+										/>
+									}
+								/>
 								{/* About */}
-								{!hidden.has("about") && (
-									<ConfigBox
-										title={t("pages.settings.form.about.title")}
-										subtitle=""
-										rightContent={
-											<Stack spacing={theme.spacing(LAYOUT.XXS)}>
-												<Typography variant="body1">
-													{t("common.appName")} {__APP_VERSION__}
-												</Typography>
-												<Typography
-													variant="body2"
-													sx={{ opacity: 0.6 }}
-												>
-													{t("pages.settings.form.about.developedBy")}
-												</Typography>
-												<Link
-													href="https://checkmate.so"
-													target="_blank"
-													rel="noopener noreferrer"
-												>
-													https://checkmate.so
-												</Link>
-												<Link
-													href="https://github.com/bluewave-labs/checkmate"
-													target="_blank"
-													rel="noopener noreferrer"
-												>
-													https://github.com/bluewave-labs/checkmate
-												</Link>
-											</Stack>
-										}
-									/>
-								)}
+								<ConfigBox
+									title={t("pages.settings.form.about.title")}
+									subtitle=""
+									rightContent={
+										<Stack spacing={theme.spacing(LAYOUT.XXS)}>
+											<Typography variant="body1">
+												{t("common.appName")} {__APP_VERSION__}
+											</Typography>
+											<Typography
+												variant="body2"
+												sx={{ opacity: 0.6 }}
+											>
+												{t("pages.settings.form.about.developedBy")}
+											</Typography>
+											<Link
+												href="https://checkmate.so"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												https://checkmate.so
+											</Link>
+											<Link
+												href="https://github.com/bluewave-labs/checkmate"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												https://github.com/bluewave-labs/checkmate
+											</Link>
+										</Stack>
+									}
+								/>
 							</Stack>
 						)}
 
@@ -1300,17 +1289,15 @@ export const SettingsPage = () => {
 								</Alert>
 							)}
 
-							{!hidden.has("showURL") && (
-								<Button
-									loading={isSaving}
-									type="submit"
-									variant="contained"
-									color="primary"
-									disabled={!form.formState.isValid}
-								>
-									{t("common.buttons.save")}
-								</Button>
-							)}
+							<Button
+								loading={isSaving}
+								type="submit"
+								variant="contained"
+								color="primary"
+								disabled={!form.formState.isValid}
+							>
+								{t("common.buttons.save")}
+							</Button>
 						</Stack>
 					</Stack>
 				)}

@@ -12,8 +12,6 @@ import useSidebar from "@/Hooks/useSidebar";
 import KingIcon from "@/assets/icons/checkmate-icon.svg?react";
 import { IconButton } from "@/Components/inputs";
 import { fontWeights } from "@/Utils/Theme/Palette";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
-import { BeaconMark } from "@/saas/beacon/SidebarBeacon";
 
 const ToggleButton = ({ expand, sx }: { expand: boolean; sx?: object }) => {
 	const { t } = useTranslation();
@@ -59,7 +57,6 @@ export const Logo = (props: StackProps) => {
 	const { t } = useTranslation();
 	const theme = useTheme();
 	const { collapsed, transitionTiming } = useSidebar();
-	const beacon = useHiddenSections().has("checkmateBrand");
 	return (
 		<Stack
 			direction="row"
@@ -90,7 +87,7 @@ export const Logo = (props: StackProps) => {
 						},
 					}}
 				>
-					{beacon ? <BeaconMark /> : <KingIcon />}
+					<KingIcon />
 				</Box>
 				<ToggleButton
 					expand

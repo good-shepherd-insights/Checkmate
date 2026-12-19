@@ -389,8 +389,6 @@ i18n.addResourceBundle(
 					open: "Open",
 				},
 			},
-			lockedType: "Not on this plan.",
-			notFound: "Page not found",
 			signIn: {
 				button: "Sign in with Beacon",
 				error: {

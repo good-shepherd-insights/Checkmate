@@ -8,7 +8,6 @@ import { useNavigate } from "react-router-dom";
 import { useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { LAYOUT } from "@/Utils/Theme/constants";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
 
 interface NotFoundProps {
 	title?: string;
@@ -19,10 +18,9 @@ const NotFoundPage = ({ title, desc }: NotFoundProps) => {
 	const navigate = useNavigate();
 	const theme = useTheme();
 	const { t } = useTranslation();
-	const plain = useHiddenSections().has("notFoundDrawing");
 
 	if (!title || title === "") {
-		title = t(plain ? "saas.notFound" : "pages.notFound.title");
+		title = t("pages.notFound.title");
 	}
 
 	if (!desc || desc === "") {
@@ -39,7 +37,6 @@ const NotFoundPage = ({ title, desc }: NotFoundProps) => {
 				alignItems="center"
 			>
 				<Box
-					display={plain ? "none" : undefined}
 					component={NotFoundSvg}
 					role="img"
 					aria-label="404"

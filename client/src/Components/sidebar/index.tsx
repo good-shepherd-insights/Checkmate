@@ -20,8 +20,6 @@ import { useTheme, useMediaQuery } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "@/Types/state";
 import { setCollapsed } from "@/Features/UI/uiSlice";
-import { useHiddenSections } from "@/saas/useHiddenMonitorTypes";
-import { BackToClients } from "@/saas/beacon/SidebarBeacon";
 
 const URL_MAP: Record<string, string> = {
 	support: "https://discord.com/invite/NAb6H3UTjK",
@@ -39,14 +37,8 @@ export const Sidebar = () => {
 	const theme = useTheme();
 	const isSmall = useMediaQuery(theme.breakpoints.down("md"));
 	const userRoles = useSelector((state: RootState) => state.auth.user?.role) ?? [];
-	const hiddenSections = useHiddenSections();
-	const menu = getMenu(t, userRoles).map((group) => ({
-		...group,
-		items: group.items.filter((item) => !hiddenSections.has(item.path)),
-	}));
-	const accountMenu = getAccountMenu(t, userRoles).filter(
-		(item) => !hiddenSections.has(item.path)
-	);
+	const menu = getMenu(t, userRoles);
+	const accountMenu = getAccountMenu(t, userRoles);
 
 	useEffect(() => {
 		dispatch(setCollapsed({ collapsed: isSmall }));
@@ -164,7 +156,7 @@ export const Sidebar = () => {
 						</Box>
 					))}
 				</List>
-				{hiddenSections.has("starPrompt") ? <BackToClients /> : <StarPrompt />}
+				<StarPrompt />
 
 				<Divider
 					sx={{
