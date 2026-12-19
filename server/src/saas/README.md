@@ -33,6 +33,7 @@ These are the only upstream files this mode touches; the client's own code lives
 | `server/test/unit/saas/requestScope.test.ts`                          | new, not a change: Jest only reads `server/test`; installation-wide routes refuse a team's admin, in any letter case                                                                             |
 | `server/test/unit/saas/siteParts.test.ts`                             | new, not a change: Jest only reads `server/test`; a website's own monitor can't be deleted on its own, a removal can                                                                             |
 | `server/test/unit/saas/launchLimits.test.ts`                          | new, not a change: Jest only reads `server/test`; a team's monitor count and check interval are capped, and hosted mode refuses a session over an hour                                           |
+| `server/test/unit/saas/siteState.test.ts`                             | new, not a change: Jest only reads `server/test`; a website connect gave up on shows failed, one it may still finish shows setting up                                                            |
 
 ## What it does
 

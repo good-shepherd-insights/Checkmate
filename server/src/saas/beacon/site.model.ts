@@ -37,10 +37,21 @@ const SiteSchema = new Schema<SiteDocument>(
 	{ timestamps: true, collection: "saas_sites" }
 );
 
+// connect sends domain.live for at most 7 days (connect/src/config.ts expireAfter); the row is made on the first one it gets
+export const STUCK_AFTER_MS = 8 * 24 * 60 * 60 * 1000;
+
+/**
+ * The state the customer sees. A row still connecting past STUCK_AFTER_MS has no retry left, so it shows failed;
+ * the row itself stays connecting, so a run that does come in can still finish it.
+ */
+export const shownState = (site: { _id: Types.ObjectId; state: SiteState }, now = Date.now()): SiteState =>
+	site.state === "connecting" && now - site._id.getTimestamp().getTime() > STUCK_AFTER_MS ? "failed" : site.state;
+
 export const SiteModel = model<SiteDocument>("SaasSite", SiteSchema);
 export type { SiteDocument };
 
-// Who opened a connect session, until its domain is live: connect's API doesn't give the reference back. Gone after 7 days, as the session is.
+// Who opened a connect session, until its domain is live: connect's API doesn't give the reference back. Kept 30 days, past connect's
+// own window (up to 7 days to go live, then 7 days of domain.live) and as long as connect keeps a finished session (connect/src/config.ts retainFor).
 export const ConnectSessionModel = model(
 	"SaasConnectSession",
 	new Schema({
@@ -49,7 +60,8 @@ export const ConnectSessionModel = model(
 		userId: { type: Schema.Types.ObjectId, required: true },
 		url: String, // connect's page for it, to send the team back to the same session
 		taken: String, // the hostname, when another team owns it: this team is told until the session expires
-		createdAt: { type: Date, default: Date.now, expires: "7d" },
+		runningUntil: Date, // setup's lease (connect-session.repository.ts lease)
+		createdAt: { type: Date, default: Date.now, expires: "30d" }, // a change here is applied by syncIndexes at start: drop and rebuild
 	}),
 	"saas_connect_sessions"
 );

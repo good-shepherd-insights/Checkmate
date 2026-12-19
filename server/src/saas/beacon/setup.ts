@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import type { ApiServices } from "@/config/services.api.js";
 import type { SaasConfig } from "@/saas/config.js";
 import type { BeaconClient } from "@/saas/beacon/beacon.client.js";
@@ -16,6 +17,10 @@ import { monitorErrors } from "@/domain/monitors/monitor.errors.js";
 const SERVICE_NAME = "beaconSetup";
 const MONITOR_INTERVAL_MS = 60_000;
 const PAGESPEED_INTERVAL_MS = 6 * 60 * 60 * 1000; // one of Checkmate's presets; each check is a slow Google call
+// connect waits 10 s for a webhook answer (connect/src/webhook.ts); a run still going after this answers "in progress"
+const ANSWER_MS = 5_000;
+// a run's lease on its session: well past a run's length (each call to another service gives up after 15 s)
+const LEASE_MS = 5 * 60_000;
 
 type ConnectSession = { id: string; domain?: string; status: string; zone?: { host: string; id: string } };
 type DnsRecord = { type: string; content: string };
@@ -122,20 +127,28 @@ export const createSetup = (
 
 	// Turns on what a site is missing (uptime monitor with its alert, PageSpeed) and marks it live; run inside runAsTeam
 	const provision = async (site: SiteDocument & { _id: unknown }, teamId: string, userId: string) => {
+		const started = new Date();
+		const got: string[] = [];
+		// the row changed under this run (removed meanwhile): the removal stands, and only what this run made goes
+		const undo = async () => {
+			for (const monitorId of got)
+				if (await monitors.madeSince(new Types.ObjectId(monitorId), started))
+					await runAsSystem(() => services.monitorService.deleteMonitor({ teamId, monitorId }));
+			await runAsSystem(() => monitors.removeAlertMadeSince(teamId, alertName(site.hostname), started));
+		};
 		if (!site.monitorId) {
 			const monitorId = await turnOnMonitor(teamId, userId, site.hostname);
+			got.push(monitorId);
 			// kept now, so a later step failing and a retry never makes a second monitor and alert
-			await sites.set(site, { monitorId });
+			if (!(await sites.set(site, { monitorId }))) return undo();
 		}
 		if (!site.pagespeedMonitorId) {
 			const pagespeedMonitorId = await turnOnPageSpeed(teamId, userId, site.hostname);
-			await sites.set(site, { pagespeedMonitorId });
+			got.push(pagespeedMonitorId);
+			if (!(await sites.set(site, { pagespeedMonitorId }))) return undo();
 		}
-		await sites.markLive(site);
+		if (!(await sites.markLive(site))) await undo();
 	};
-
-	// shortcut: per-process lock, one API process; claim the ConnectSession in Mongo (findOneAndUpdate) before running more
-	const running = new Set<string>();
 
 	// Whether Beacon already serves a hostname: its 404 means no; any other failure stops the run, as beacon.add would
 	const onBeacon = (hostname: string) =>
@@ -146,6 +159,52 @@ export const createSetup = (
 				throw error;
 			}
 		);
+
+	/**
+	 * One run for a connect event. Only the session id is taken from the request: what happened is read back from connect
+	 * itself, so a forged event can do nothing. Every step can run again: one already done is skipped.
+	 */
+	const handle = async (sessionId: string, opened: { teamId: unknown; userId: unknown }): Promise<boolean> => {
+		const session = await connect<ConnectSession>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+		if (session.status !== "live" || !session.domain) return true; // connect shows its own progress until then
+		const hostname = session.domain;
+		const teamId = String(opened.teamId);
+		const userId = String(opened.userId);
+		// a site Beacon already serves that no team has linked is another Beacon account's: told taken, never overwritten
+		if (!(await runAsSystem(() => sites.exists(hostname))) && (await onBeacon(hostname))) {
+			services.logger.warn({ hostname, teamId }, "Adding a website refused: Beacon already serves it, unlinked");
+			await runAsSystem(() => sessions.markTaken(sessionId, hostname));
+			return true;
+		}
+		const linked = await runAsTeam(
+			teamId,
+			async () => {
+				// unique hostname: one owner per website; another team's domain can't change on a retry, so connect is told it's done
+				const site = await sites.claim(hostname, teamId, userId).catch((error: unknown) => {
+					services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed: saving its row (another team may own the hostname)");
+					if ((error as { code?: number }).code === 11000) return null;
+					throw error;
+				});
+				if (!site) return false;
+				try {
+					await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
+					await provision(site, teamId, userId);
+				} catch (error) {
+					const failure = error instanceof Error ? error.message : String(error);
+					await sites.noteFailure(site, failure);
+					services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
+					throw error; // non-2xx: connect sends domain.live again later
+				}
+				return true;
+			},
+			userId
+		);
+		// done: this session, and any older one where this team was told another owned the hostname
+		if (linked) await runAsSystem(() => sessions.close(sessionId, teamId, hostname));
+		// another team owns the hostname: the session keeps it, so this team is told (GET /me) until it expires
+		else await runAsSystem(() => sessions.markTaken(sessionId, hostname));
+		return true;
+	};
 
 	return {
 		// Link a website already on Beacon to a customer (one added before the dashboard existed); every check runs before any write
@@ -219,57 +278,23 @@ export const createSetup = (
 		},
 
 		/**
-		 * A connect event for one of our sessions. Only the session id is taken from the request: what happened is read
-		 * back from connect itself, so a forged event can do nothing. Returns false while another run is in progress.
+		 * A connect event for one of our sessions: false (connect's 409) while a run is in progress, including one still
+		 * going when connect stops waiting.
 		 */
 		onEvent: async (sessionId: string): Promise<boolean> => {
-			if (running.has(sessionId)) return false;
-			running.add(sessionId);
-			try {
-				const opened = await runAsSystem(() => sessions.find(sessionId));
-				if (!opened) return true; // not ours, or already live
-				const session = await connect<ConnectSession>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
-				if (session.status !== "live" || !session.domain) return true; // connect shows its own progress until then
-				const hostname = session.domain;
-				const teamId = String(opened.teamId);
-				const userId = String(opened.userId);
-				// a site Beacon already serves that no team has linked is another Beacon account's: told taken, never overwritten
-				if (!(await runAsSystem(() => sites.exists(hostname))) && (await onBeacon(hostname))) {
-					services.logger.warn({ hostname, teamId }, "Adding a website refused: Beacon already serves it, unlinked");
-					await runAsSystem(() => sessions.markTaken(sessionId, hostname));
-					return true;
-				}
-				const linked = await runAsTeam(
-					teamId,
-					async () => {
-						// unique hostname: one owner per website; another team's domain can't change on a retry, so connect is told it's done
-						const site = await sites.claim(hostname, teamId, userId).catch((error: unknown) => {
-							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed: saving its row (another team may own the hostname)");
-							if ((error as { code?: number }).code === 11000) return null;
-							throw error;
-						});
-						if (!site) return false;
-						try {
-							await beacon.add(hostname, await originOf(session)); // adds, or updates the same site on a repeat
-							await provision(site, teamId, userId);
-						} catch (error) {
-							const failure = error instanceof Error ? error.message : String(error);
-							await sites.markFailed(site, failure);
-							services.logger.warn({ err: error, hostname, teamId }, "Adding a website failed");
-							throw error; // non-2xx: connect sends domain.live again later
-						}
-						return true;
-					},
-					userId
-				);
-				// done: this session, and any older one where this team was told another owned the hostname
-				if (linked) await runAsSystem(() => sessions.close(sessionId, teamId, hostname));
-				// another team owns the hostname: the session keeps it, so this team is told (GET /me) until it expires
-				else await runAsSystem(() => sessions.markTaken(sessionId, hostname));
-				return true;
-			} finally {
-				running.delete(sessionId);
-			}
+			const opened = await runAsSystem(() => sessions.lease(sessionId, LEASE_MS));
+			// no lease: a session that is gone is not ours or already live (200); one that is there has a run going (409)
+			if (!opened) return !(await runAsSystem(() => sessions.find(sessionId)));
+			const run = handle(sessionId, opened).finally(() =>
+				runAsSystem(() => sessions.release(sessionId, opened.runningUntil)).catch((error: unknown) =>
+					services.logger.warn({ err: error, sessionId }, "Releasing a setup lease failed; it runs out on its own")
+				)
+			);
+			// a run slower than connect waits carries on: connect is told 409 and asks again, by then the session is closed (200),
+			// or the run failed and the next one picks up from the steps it finished
+			run.catch((error: unknown) => services.logger.warn({ err: error, sessionId }, "Adding a website stopped; connect will send it again"));
+			const late = new Promise<false>((answer) => setTimeout(answer, ANSWER_MS, false).unref());
+			return Promise.race([run, late]);
 		},
 	};
 };

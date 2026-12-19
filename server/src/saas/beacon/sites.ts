@@ -2,6 +2,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import type { BeaconClient, CrawlerReports } from "@/saas/beacon/beacon.client.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
+import { shownState } from "@/saas/beacon/site.model.js";
 import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
@@ -40,7 +41,7 @@ export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports
 			(await sites.list()).map((s) => ({
 				id: String(s._id),
 				hostname: s.hostname,
-				state: s.state,
+				state: shownState(s),
 				monitorId: s.monitorId ? String(s.monitorId) : null,
 				pagespeedMonitorId: s.pagespeedMonitorId ? String(s.pagespeedMonitorId) : null,
 			}))

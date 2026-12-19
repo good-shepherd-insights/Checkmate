@@ -25,5 +25,6 @@ server/test/unit/saas/siteOwnership.test.ts
 server/test/unit/saas/requestScope.test.ts
 server/test/unit/saas/siteParts.test.ts
 server/test/unit/saas/launchLimits.test.ts
+server/test/unit/saas/siteState.test.ts
 .github/saas-upstream-allowlist.txt
 .github/workflows/check-saas-footprint.yml

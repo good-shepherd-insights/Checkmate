@@ -47,16 +47,16 @@ export class SitesRepository {
 	claim = (hostname: string, teamId: string, userId: string) =>
 		SiteModel.findOneAndUpdate({ hostname }, { $setOnInsert: { teamId, userId, hostname, state: "connecting" } }, { upsert: true, new: true });
 
-	set = async (site: SiteDocument, fields: { monitorId?: string; pagespeedMonitorId?: string }): Promise<void> => {
-		await SiteModel.updateOne({ _id: site._id }, { $set: fields });
-	};
+	// set and markLive write only while the row keeps the state the run read: false when it changed meanwhile (removed)
+	set = async (site: SiteDocument, fields: { monitorId?: string; pagespeedMonitorId?: string }): Promise<boolean> =>
+		(await SiteModel.updateOne({ _id: site._id, state: site.state }, { $set: fields })).matchedCount === 1;
 
-	markLive = async (site: SiteDocument): Promise<void> => {
-		await SiteModel.updateOne({ _id: site._id }, { $set: { state: "live" }, $unset: { failure: 1 } });
-	};
+	markLive = async (site: SiteDocument): Promise<boolean> =>
+		(await SiteModel.updateOne({ _id: site._id, state: site.state }, { $set: { state: "live" }, $unset: { failure: 1 } })).matchedCount === 1;
 
-	markFailed = async (site: SiteDocument, failure: string): Promise<void> => {
-		await SiteModel.updateOne({ _id: site._id, state: { $ne: "live" } }, { $set: { state: "failed", failure } });
+	// The row stays connecting: connect sends domain.live again, and the next run may finish it (shownState says when it can't)
+	noteFailure = async (site: SiteDocument, failure: string): Promise<void> => {
+		await SiteModel.updateOne({ _id: site._id, state: { $ne: "live" } }, { $set: { failure } });
 	};
 
 	// The row stays, so the hostname stays this team's: its own connect can add it again, another team's can't claim it
