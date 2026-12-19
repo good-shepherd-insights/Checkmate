@@ -10,8 +10,6 @@ const saasEnvSchema = z
 		TEAM_INVITES_PER_HOUR: z.coerce.number().int().positive().default(20),
 		// Bearer token for the operator API (billing sets paid monitor types with it); the API is off without one
 		SAAS_OPERATOR_TOKEN: z.string().min(32, "SAAS_OPERATOR_TOKEN must be at least 32 characters").optional(),
-		// Bearer token the Beacon login sends with Create account; sign-up is off without one
-		SAAS_SIGNUP_TOKEN: z.string().min(32, "SAAS_SIGNUP_TOKEN must be at least 32 characters").optional(),
 		// Sign in with an OpenID Connect provider (Beacon); on when OIDC_ISSUER is set
 		OIDC_ISSUER: z.url("OIDC_ISSUER must be a valid URL").optional(),
 		OIDC_CLIENT_ID: z.string().optional(),
@@ -84,7 +82,6 @@ const parseSaasConfig = (env: Record<string, string | undefined>) => {
 				? { clientId: parsed.GOOGLE_CLIENT_ID, clientSecret: parsed.GOOGLE_CLIENT_SECRET, redirectUri: parsed.GOOGLE_REDIRECT_URI }
 				: null,
 		operatorToken: parsed.SAAS_OPERATOR_TOKEN ?? null,
-		signupToken: parsed.SAAS_SIGNUP_TOKEN ?? null,
 		oidc:
 			parsed.OIDC_ISSUER && parsed.OIDC_CLIENT_ID && parsed.OIDC_REDIRECT_URI && parsed.OIDC_TENANT_CLAIM
 				? {

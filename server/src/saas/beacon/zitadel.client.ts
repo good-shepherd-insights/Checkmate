@@ -10,8 +10,6 @@ const ADMIN_ROLE = "admin";
 type Member = { userId: string; name: string; email: string; admin: boolean };
 // A person as they typed themselves in: Zitadel requires both names, and none is ever made up
 export type Person = { email: string; firstName: string; lastName: string };
-// How a person who signs themselves up gets in: their own password, or the Google account the login checked
-export type SignIn = { password: string } | { idpLink: { idpId: string; userId: string; userName: string } };
 
 type ZitadelUser = { userId: string; human?: { profile?: { displayName?: string }; email?: { email?: string } } };
 
@@ -75,20 +73,12 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 		);
 	};
 
-	/**
-	 * A person in an organization; admin gets the Checkmate admin role. Invited, Zitadel emails them to set up their
-	 * sign-in; signing up with their own password, it emails a code that verifies their address; signing up with Google,
-	 * the Google account is linked and the address is taken as verified (the login only sends one Google verified).
-	 */
-	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string, signIn?: SignIn) => {
+	// A person in an organization, invited: Zitadel emails them to set up their sign-in; admin gets the Checkmate admin role
+	const invite = async (orgId: string, person: Person, admin: boolean, projectGrantId?: string) => {
 		const created = await call<{ userId: string }>("/v2/users/human", {
 			organization: { orgId },
 			profile: { givenName: person.firstName, familyName: person.lastName },
-			...(!signIn
-				? { email: { email: person.email, isVerified: false } }
-				: "password" in signIn
-					? { email: { email: person.email, sendCode: {} }, password: { password: signIn.password, changeRequired: false } }
-					: { email: { email: person.email, isVerified: true }, idpLinks: [signIn.idpLink] }),
+			email: { email: person.email, isVerified: false },
 		}).catch((error: unknown) => {
 			// usernames are the email and unique in the instance: a 409 is an email that already has an account
 			if (answeredStatus(error) === 409) return null;
@@ -96,14 +86,14 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 		});
 		// that account is left as it is: only an invite whose code lapsed is sent again
 		if (!created) {
-			const again = signIn ? null : await inviteAgain(orgId, person.email);
+			const again = await inviteAgain(orgId, person.email);
 			if (!again) throw new AppError(saasErrors.emailTaken, { service: "zitadel" });
 			return again;
 		}
 		const { userId } = created;
 		try {
 			if (admin) await call(`/management/v1/users/${userId}/grants`, { projectId: projectId(), projectGrantId, roleKeys: [ADMIN_ROLE] }, orgId);
-			if (!signIn) await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
+			await call(`/v2/users/${userId}/invite_code`, { sendCode: { applicationName: "Beacon" } });
 		} catch (error) {
 			// a retry must not hit the duplicate email
 			await call(`/v2/users/${userId}`, undefined, undefined, "DELETE").catch((err: unknown) =>
@@ -148,18 +138,14 @@ export const createZitadelClient = (config: SaasConfig["zitadel"], logger: ILogg
 			).result?.length ?? 0) > 0,
 		deleteOrg: (orgId: string) => call(`/v2/organizations/${orgId}`, undefined, undefined, "DELETE"),
 
-		/**
-		 * A new customer's organization made ready: the Beacon sign-in wording (an organization's wording does not inherit
-		 * the instance's), the Checkmate project granted to it, and its first admin: invited by email, or signed up (see invite).
-		 */
-		setUp: async (organizationId: string, admin: Person, signIn?: SignIn) => {
-			const wording = await call<{ translations: unknown }>("/v2/settings/hosted_login_translation?instance=true&locale=en");
-			await call("/v2/settings/hosted_login_translation", { organizationId, locale: "en", translations: wording.translations }, undefined, "PUT");
+		// A new customer's organization made ready: the Checkmate project granted to it and its first admin invited.
+		// No wording copy: the login always shows the instance's.
+		setUp: async (organizationId: string, admin: Person) => {
 			const { grantId } = await call<{ grantId: string }>(`/management/v1/projects/${projectId()}/grants`, {
 				grantedOrgId: organizationId,
 				roleKeys: [ADMIN_ROLE],
 			});
-			return invite(organizationId, admin, true, grantId, signIn);
+			return invite(organizationId, admin, true, grantId);
 		},
 
 		members: async (orgId: string): Promise<Member[]> => {

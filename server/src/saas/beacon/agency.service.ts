@@ -4,7 +4,7 @@ import type { ApiServices } from "@/config/services.api.js";
 import type { CrawlerReports } from "@/saas/beacon/beacon.client.js";
 import type { ConnectSessionsRepository } from "@/saas/beacon/connect-session.repository.js";
 import type { SitesRepository } from "@/saas/beacon/site.repository.js";
-import type { Person, SignIn, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
+import type { Person, ZitadelClient } from "@/saas/beacon/zitadel.client.js";
 import type { Customer, CustomersRepository } from "@/saas/customers/customer.repository.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { runAsSystem, runAsTeam } from "@/saas/tenantContext.js";
@@ -66,16 +66,17 @@ export const createAgencyService = (
 	};
 
 	/**
-	 * A new customer: its Zitadel organization linked to a team, then made ready (wording, project grant, first admin).
-	 * The admin's email goes out last, and any failure deletes both, so a customer is never half-made and a retry starts clean.
+	 * A new client of an agency: its Zitadel organization linked to a team, then made ready (project grant, first admin).
+	 * The admin's email goes out last, and any failure deletes both, so a client is never half-made and a retry starts clean.
 	 */
-	const addCustomer = async (name: string, admin: Person, link: (orgId: string) => Promise<Customer>, signIn?: SignIn) => {
+	const addCustomer = async (name: string, admin: Person, agencyId: string) => {
 		// checked first: the admin's step would fail on it after the organization exists
 		if (await zitadel.emailTaken(admin.email)) throw new AppError(saasErrors.emailTaken, { service: SERVICE_NAME });
 		const orgId = await zitadel.createOrg(name);
 		try {
-			const customer = await runAsSystem(() => link(orgId));
-			return { customer, userId: await zitadel.setUp(orgId, admin, signIn) };
+			const customer = await runAsSystem(() => customers.setAgency(orgId, agencyId));
+			await zitadel.setUp(orgId, admin);
+			return customer;
 		} catch (error) {
 			await runAsSystem(() => customers.remove(orgId)).catch((err: unknown) =>
 				services.logger.warn({ err, orgId }, "Removing a half-made customer failed")
@@ -110,13 +111,8 @@ export const createAgencyService = (
 
 		clients: async (own: Customer) => clientRows(await runAsSystem(() => customers.findClients(own.externalId))),
 
-		// Create account on the Beacon login: the person's own organization and team, with them as its admin
-		signUp: async (name: string, admin: Person, signIn: SignIn) =>
-			(await addCustomer(name, admin, (orgId) => customers.findOrCreate(orgId), signIn)).userId,
-
 		// A client: its own Zitadel organization and admin, managed by this agency
-		addClient: async (own: Customer, name: string, admin: Person) =>
-			(await addCustomer(name, admin, (orgId) => customers.setAgency(orgId, own.externalId))).customer,
+		addClient: (own: Customer, name: string, admin: Person) => addCustomer(name, admin, own.externalId),
 
 		/**
 		 * Work in a client's team, or back in one's own: a new session token with that team. Allowed only for the caller's

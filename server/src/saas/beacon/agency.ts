@@ -1,10 +1,9 @@
 import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
-import { authApiLimiter, tooManyRequests } from "@/api/middleware/rateLimiter.js";
+import { tooManyRequests } from "@/api/middleware/rateLimiter.js";
 import type { Customer } from "@/saas/customers/customer.repository.js";
 import { agencyOf, type AgencyService, type SessionUser } from "@/saas/beacon/agency.service.js";
-import { requireOperatorToken } from "@/saas/customers/customer.routes.js";
 import { saasConfig } from "@/saas/config.js";
 import { saasErrors } from "@/saas/saas.errors.js";
 import { requireAdmin, send } from "@/saas/beacon/http.js";
@@ -30,18 +29,6 @@ const inviteLimiter = rateLimit({
 const personName = z.string().trim().min(1).max(200);
 const person = z.object({ email: z.email(), firstName: personName, lastName: personName });
 const newCustomer = person.extend({ name: z.string().trim().min(1).max(100) });
-// Base64 because app.ts's HTML sanitizer, which saas code can't skip, rewrites <, > and & in a plain password
-// Zitadel checks it against its policy; this only bounds it (its API takes 1 to 200)
-const passwordBase64 = z
-	.base64()
-	.transform((encoded) => Buffer.from(encoded, "base64").toString("utf8"))
-	.pipe(z.string().min(1).max(200));
-const idpText = z.string().min(1).max(200);
-// One way in: with both, the password wins (zod drops the unmatched idpLink)
-const signUp = z.union([
-	newCustomer.extend({ passwordBase64 }),
-	newCustomer.extend({ idpLink: z.object({ idpId: idpText, userId: idpText, userName: idpText }) }),
-]);
 const newMember = person.extend({ admin: z.boolean() });
 const switchBody = z.object({ teamId: z.string().min(1).max(64) });
 
@@ -59,17 +46,6 @@ export const createAgency = (agency: AgencyService) => {
 	const teamOf = (req: Request) => String(req.user?.teamId);
 
 	const router = Router();
-
-	// Create account on the Beacon login, the only sign-up: the person's own organization and team, with them as its admin.
-	// shortcut: every sign-up comes from the login's address, so authApiLimiter caps all sign-ups together at 15 a minute;
-	// have the login pass the visitor's address before sign-ups get near that
-	if (saasConfig.signupToken)
-		router.post("/signup", authApiLimiter, requireOperatorToken(saasConfig.signupToken), async (req, res) => {
-			const body = signUp.parse(req.body);
-			const { name, email, firstName, lastName } = body;
-			const signIn = "idpLink" in body ? { idpLink: body.idpLink } : { password: body.passwordBase64 };
-			send(res, { userId: await agency.signUp(name, { email, firstName, lastName }, signIn) }, "Account created");
-		});
 
 	router.get("/me", async (req, res) => send(res, await agency.me(await home(req), homeTeamOf(req), teamOf(req))));
 
