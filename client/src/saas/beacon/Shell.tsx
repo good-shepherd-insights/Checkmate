@@ -60,7 +60,7 @@ export const Shell = () => {
 	const { hostname } = useParams();
 	const me = useMe().data;
 	const agencyHome = Boolean(me?.agency && !me.client);
-	const hasSites = Boolean(useSites().data?.length); // with none, the page itself is the domain box (Welcome)
+	const hasSites = Boolean(useSites().data?.length); // with none, /beacon opens connect (Routes OpenConnect)
 	const nav = navFor(hostname, agencyHome);
 
 	return (

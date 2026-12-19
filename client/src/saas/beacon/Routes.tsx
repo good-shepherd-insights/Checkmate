@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
 	Navigate,
 	Outlet,
@@ -10,12 +10,12 @@ import {
 import { useSelector } from "react-redux";
 import { SWRConfig } from "swr";
 import { useTranslation } from "react-i18next";
-import { useMediaQuery, useTheme } from "@mui/material";
+import { Box, Button, useMediaQuery, useTheme } from "@mui/material";
 import type { RootState } from "@/Types/state";
 import { useToast } from "@/Hooks/UseToast";
-import { useIsSuperAdmin } from "@/Hooks/useIsAdmin";
+import { useIsAdmin, useIsSuperAdmin } from "@/Hooks/useIsAdmin";
 import { ProtectedRoute } from "@/Components/routing/RouteProtected";
-import { useHosted, useMe, useSites } from "@/saas/beacon/api";
+import { useAddWebsite, useHosted, useMe, useSites } from "@/saas/beacon/api";
 import { ProviderSignIn } from "@/saas/ProviderSignIn";
 import { brandAsBeacon } from "@/saas/beacon/i18n";
 import { Shell } from "@/saas/beacon/Shell";
@@ -37,8 +37,7 @@ import { Settings } from "@/saas/beacon/pages/Settings";
 import { SiteTools } from "@/saas/beacon/pages/SiteTools";
 import { Team } from "@/saas/beacon/pages/Team";
 import { Uptime } from "@/saas/beacon/pages/Uptime";
-import { Websites } from "@/saas/beacon/pages/Websites";
-import { Welcome } from "@/saas/beacon/pages/Welcome";
+import { Taken, Websites } from "@/saas/beacon/pages/Websites";
 
 // Checkmate's own sign-in pages: in hosted mode Beacon signs everyone in, so they never render
 const SIGN_IN = ["/login", "/register", "/forgot-password", "/set-new-password"];
@@ -67,7 +66,41 @@ const OwnSite = () => {
 	);
 };
 
-// No dashboard until connect has made the team's first website: every page is the welcome, which opens connect
+// A team with no website has no dashboard, and connect owns setup: it opens straight away, in place of this page.
+// Someone who can't add a website, or whose domain is on another account, is told that instead.
+const OpenConnect = () => {
+	const { t } = useTranslation();
+	const isAdmin = useIsAdmin();
+	const taken = useMe().data?.taken ?? [];
+	const addWebsite = useAddWebsite();
+	const [failed, setFailed] = useState(false);
+	const started = useRef(false); // one connect session per visit
+	const opens = isAdmin && !taken.length;
+	useEffect(() => {
+		if (!opens || started.current) return;
+		started.current = true;
+		void addWebsite.add(true).then((ok) => setFailed(!ok));
+	}, [opens, addWebsite]);
+	if (!isAdmin) return <Note>{t("saas.beacon.add.askAdmin")}</Note>;
+	if (taken.length)
+		return (
+			<>
+				<Taken />
+				<Box>
+					<Button
+						variant="contained"
+						disabled={addWebsite.loading}
+						onClick={() => void addWebsite.add()}
+					>
+						{t("saas.beacon.nav.addWebsite")}
+					</Button>
+				</Box>
+			</>
+		);
+	return failed ? <LoadFailed /> : null;
+};
+
+// No dashboard until connect has made the team's first website
 const SiteGate = () => {
 	const pathname = useLocation().pathname.toLowerCase(); // routes match any case, so the checks here do too
 	const { data: me, error: meError } = useMe();
@@ -76,7 +109,7 @@ const SiteGate = () => {
 	const agencyHome = me.agency && !me.client; // an agency's own clients list needs no website
 	if (agencyHome || sites.length) return <Outlet />;
 	// one address for it, so no website's menu is drawn around it
-	return pathname === "/beacon" ? <Welcome /> : HOME;
+	return pathname === "/beacon" ? <OpenConnect /> : HOME;
 };
 
 // /beacon: the agency's clients, the first live website, or the list showing a website's setup

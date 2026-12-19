@@ -3,9 +3,15 @@ import { ConnectSessionModel } from "@/saas/beacon/site.model.js";
 // saas_connect_sessions: who opened a connect session, until its domain is live. Setup runs these as system; under the tenant guard
 // (GET /me) a team sees only its own
 export class ConnectSessionsRepository {
-	open = async (id: string, teamId: string, userId: string): Promise<void> => {
-		await ConnectSessionModel.create({ _id: id, teamId, userId });
+	open = async (id: string, teamId: string, userId: string, url: string): Promise<void> => {
+		await ConnectSessionModel.create({ _id: id, teamId, userId, url });
 	};
+
+	// The team's newest session that still has its page and no hostname another team owns
+	newestOpen = (teamId: string) =>
+		ConnectSessionModel.findOne({ teamId, url: { $exists: true }, taken: { $exists: false } })
+			.sort({ createdAt: -1 })
+			.lean();
 
 	find = (id: string) => ConnectSessionModel.findById(id).lean();
 

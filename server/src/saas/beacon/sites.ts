@@ -6,8 +6,6 @@ import type { Setup } from "@/saas/beacon/setup.js";
 import type { Agency } from "@/saas/beacon/agency.js";
 import { hostParam, requireAdmin, send } from "@/saas/beacon/http.js";
 
-// The domain the person typed in Beacon; connect cleans and checks it, then opens with it in its box
-const addBody = z.object({ domain: z.string().trim().min(1).max(2048).optional() });
 const daysQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
 const recacheBody = z.object({ paths: z.array(z.string().startsWith("/").max(2048)).min(1).max(500).optional() });
 const settingsBody = z
@@ -50,10 +48,7 @@ export const createSitesRouter = (beacon: BeaconClient, crawlers: CrawlerReports
 	});
 
 	// Add a website: returns connect's page for the browser
-	router.post("/", requireAdmin, async (req, res) => {
-		const { domain } = addBody.parse(req.body ?? {});
-		send(res, await setup.start(String(req.user?.teamId), String(req.user?.id), req.user?.email, domain));
-	});
+	router.post("/", requireAdmin, async (req, res) => send(res, await setup.start(String(req.user?.teamId), String(req.user?.id), req.user?.email)));
 
 	router.get("/:hostname", async (req, res) => send(res, await beacon.get(await owned(req))));
 	router.get("/:hostname/check", async (req, res) => send(res, await beacon.check(await owned(req))));

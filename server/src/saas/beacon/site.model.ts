@@ -47,6 +47,7 @@ export const ConnectSessionModel = model(
 		_id: String,
 		teamId: { type: Schema.Types.ObjectId, required: true },
 		userId: { type: Schema.Types.ObjectId, required: true },
+		url: String, // connect's page for it, to send the team back to the same session
 		taken: String, // the hostname, when another team owns it: this team is told until the session expires
 		createdAt: { type: Date, default: Date.now, expires: "7d" },
 	}),

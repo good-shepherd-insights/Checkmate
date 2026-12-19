@@ -122,12 +122,16 @@ export const useAddWebsite = () => {
 	const isAdmin = useIsAdmin();
 	const { t } = useTranslation();
 	const { toastInfo } = useToast();
-	const { post, loading } = usePost<{ domain?: string }, { url: string }>();
-	// domain: what the person typed in Beacon; connect opens with it in its box
-	const add = async (domain?: string) => {
-		if (!isAdmin) return toastInfo(t("saas.beacon.add.askAdmin"));
-		const res = await post("/saas/sites", { domain });
-		if (res?.data?.url) window.location.assign(res.data.url);
+	const { post, loading } = usePost<Record<string, never>, { url: string }>();
+	// replace: leave no history entry to come back to, for a page that only opens connect
+	const add = async (replace = false) => {
+		if (!isAdmin) {
+			toastInfo(t("saas.beacon.add.askAdmin"));
+			return false;
+		}
+		const url = (await post("/saas/sites", {}))?.data?.url;
+		if (url) window.location[replace ? "replace" : "assign"](url);
+		return Boolean(url);
 	};
 	return { add, loading };
 };

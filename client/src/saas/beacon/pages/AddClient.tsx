@@ -7,7 +7,7 @@ import Typography from "@mui/material/Typography";
 import { LAYOUT } from "@/Utils/Theme/constants";
 import { TextField } from "@/Components/inputs";
 import { usePost } from "@/Hooks/UseApi";
-import { useAddWebsite, useSwitchTeam } from "@/saas/beacon/api";
+import { useSwitchTeam } from "@/saas/beacon/api";
 import { Narrow } from "@/saas/beacon/ui";
 
 // An agency adds a client: their own organization, with them as its admin; then, if wanted, straight to their domain
@@ -15,7 +15,6 @@ export const AddClient = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const switchTeam = useSwitchTeam();
-	const addWebsite = useAddWebsite();
 	const { post } = usePost<
 		{ name: string; email: string; firstName: string; lastName: string },
 		{ teamId: string }
@@ -39,8 +38,8 @@ export const AddClient = () => {
 		setBusy(false);
 		if (!client) return;
 		if (connect) {
-			// into the new client's team, then straight to connect for their first website
-			if (await switchTeam(client.data.teamId, "/beacon")) await addWebsite.add();
+			// into the new client's team, whose /beacon opens connect for their first website
+			await switchTeam(client.data.teamId, "/beacon");
 		} else navigate("/beacon/clients");
 	};
 	return (

@@ -196,17 +196,25 @@ export const createSetup = (
 			await sites.markRemoved(site);
 		},
 
-		// Starts adding a website: the browser goes to the returned connect page
-		start: async (teamId: string, userId: string, ownerEmail?: string, domain?: string) => {
+		// Starts adding a website: the browser goes to the returned connect page. A team's newest session is reused while
+		// connect still waits for its domain (or, before any website, for its first), so opening setup again leaves none behind.
+		start: async (teamId: string, userId: string, ownerEmail?: string) => {
+			const open = await runAsSystem(() => sessions.newestOpen(teamId));
+			if (open?.url) {
+				const state = await connect<ConnectSession>(`/v1/sessions/${encodeURIComponent(String(open._id))}`).catch((error: unknown) => {
+					if (answeredStatus(error) === 404) return null; // connect no longer has it
+					throw error;
+				});
+				// one with a domain belongs to that domain, so another website needs its own; with no website yet, it is the
+				// team's first one, still on its way, and connect shows its progress
+				const firstSite = !(await runAsTeam(teamId, () => sites.list(), userId)).length;
+				if (state?.status === "needs_domain" || (firstSite && (state?.status === "pending" || state?.status === "stalled"))) return { url: open.url };
+			}
 			const session = await connect<{ id: string; url: string }>("/v1/sessions", {
 				method: "POST",
-				body: JSON.stringify({ returnUrl: returnUrl(), reference: teamId, ownerEmail, domain }),
-			}).catch((error: unknown) => {
-				// connect refuses what isn't a domain name; its other checks are on our own settings, which fail without one too
-				if (domain && answeredStatus(error) === 400) throw new AppError(saasErrors.notADomain, { service: SERVICE_NAME });
-				throw error;
+				body: JSON.stringify({ returnUrl: returnUrl(), reference: teamId, ownerEmail }),
 			});
-			await runAsSystem(() => sessions.open(session.id, teamId, userId));
+			await runAsSystem(() => sessions.open(session.id, teamId, userId, session.url));
 			return { url: session.url };
 		},
 

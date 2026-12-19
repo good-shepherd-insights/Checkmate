@@ -617,7 +617,7 @@ export const ThresholdBar = ({
 	);
 };
 
-// A single card in the middle of the page, for a page that is one form or one message: Welcome, Add client, Remove
+// A single card in the middle of the page, for a page that is one form or one message: Add client, Remove
 export const Narrow = ({
 	title,
 	children,
